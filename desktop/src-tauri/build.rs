@@ -2,14 +2,19 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         let source = "src/platform/appkit.m";
         println!("cargo:rerun-if-changed={source}");
+        println!("cargo:rerun-if-changed=src/platform/microphone.m");
+        println!("cargo:rerun-if-changed=src/platform/sound_meter.h");
         cc::Build::new()
             .file(source)
+            .file("src/platform/microphone.m")
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("futari_appkit");
         for framework in [
             "AppKit",
             "Carbon",
+            "AVFoundation",
+            "CoreMedia",
             "CoreGraphics",
             "ApplicationServices",
         ] {
@@ -17,6 +22,7 @@ fn main() {
         }
     }
     let commands = &[
+        "microphone",
         "desktop_view",
         "update_status",
         "check_update",

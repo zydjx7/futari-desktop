@@ -205,3 +205,18 @@ pub mod credentials {
         }
     }
 }
+
+pub fn microphone(enabled: Option<bool>) -> Result<bool> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    extern "C" { fn ft_microphone(enabled: i32, notify: extern "C" fn(i32)) -> i32; }
+    extern "C" fn notify(level: i32) {
+        if let Some(tx) = EVENTS.get() { let _ = tx.send(NativeEvent::Sound(level == 2)); }
+    }
+    let _guard = LOCK.lock().map_err(|_| "无法访问麦克风")?;
+    match unsafe { ft_microphone(enabled.map(i32::from).unwrap_or(-1), notify) } {
+        0 => Ok(false),
+        1 => Ok(true),
+        -1 => Err("请在系统设置的「隐私与安全性 → 麦克风」中允许 FUTARI Desktop。".into()),
+        _ => Err("没有可用的麦克风，请检查 Mac 的声音输入设备后重试。".into()),
+    }
+}

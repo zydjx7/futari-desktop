@@ -27,12 +27,24 @@ try {
   if (info.active && entry === "card") {
     const page = document.querySelector("#page");
     function restoreLocalCheck() {
-      if (!page.querySelector('[data-action="local"]') || page.querySelector('[data-action="check-update"]')) return;
+      if (!page.querySelector('[data-action="autoRest"]')) return;
+      for (const existing of page.querySelectorAll('[data-action="apply-update"], [data-action="check-update"]')) {
+        if (!existing.closest(".ops")) {
+          const row = document.createElement("div");
+          row.className = "ops";
+          existing.replaceWith(row);
+          row.append(existing);
+        }
+      }
+      if (page.querySelector('[data-action="check-update"]')) return;
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.action = "check-update";
       button.textContent = "检查更新";
-      page.append(button);
+      const row = document.createElement("div");
+      row.className = "ops";
+      row.append(button);
+      page.append(row);
     }
     new MutationObserver(restoreLocalCheck).observe(page, { childList: true });
     restoreLocalCheck();
@@ -40,4 +52,7 @@ try {
 } catch (error) {
   if (!info.active) throw error;
   await invoke("ui_bundle_rollback", { version: info.active });
+}
+if (entry === "card" && navigator.platform.startsWith("Mac")) {
+  await import("./microphone.js");
 }

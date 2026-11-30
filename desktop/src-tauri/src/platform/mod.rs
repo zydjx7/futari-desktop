@@ -61,6 +61,8 @@ pub enum NativeEvent {
     Drop,
     Lock(bool),
     Tick,
+    #[cfg(target_os = "macos")]
+    Sound(bool),
 }
 pub trait PlatformController: Send + Sync {
     fn set_ground_input(&self, enabled: bool, walk: bool);
@@ -98,7 +100,7 @@ mod retina;
 #[cfg(all(target_os = "macos", feature = "cloud-sync"))]
 pub use macos::credentials;
 #[cfg(target_os = "macos")]
-pub use macos::{awake_seconds, cursor_pos, file_path, handle, startup_error, Native};
+pub use macos::{microphone, awake_seconds, cursor_pos, file_path, handle, startup_error, Native};
 #[cfg(windows)]
 mod windows;
 #[cfg(all(windows, feature = "cloud-sync"))]

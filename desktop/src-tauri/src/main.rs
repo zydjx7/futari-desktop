@@ -51,6 +51,9 @@ struct Runtime {
     revision: u32,
 }
 impl Runtime {
+    fn overlay_topmost(&self, mode: Mode) -> bool {
+        mode == Mode::Overlay && (cfg!(target_os = "macos") || !self.at_furniture)
+    }
     fn name(&self) -> &str {
         if self.store.settings().cloud {
             &self.cloud_name
@@ -154,7 +157,7 @@ fn sync(app: &AppHandle, force: bool) {
         let visible = !c.locked && (c.selecting || c.camera || s.mode != Mode::Hidden);
         let placed = if s.cloud { !c.cloud_placed.is_empty() } else { !c.store.placed().is_empty() };
         if !placed || s.mode != Mode::Overlay || interactive || c.locked { c.at_furniture = false; }
-        let topmost = interactive || (s.mode == Mode::Overlay && !c.at_furniture);
+        let topmost = interactive || c.overlay_topmost(s.mode);
         let separate_props = placed && s.mode != Mode::Desktop && !interactive && !c.locked;
         let change = visible != c.visible || force || (s.mode == Mode::Desktop && c.on_desktop != on_desktop);
         c.on_desktop = on_desktop;
@@ -479,6 +482,14 @@ fn event(app: &AppHandle, e: NativeEvent) {
         }
         NativeEvent::Drop => visual(app, "drop"),
         NativeEvent::Lock(v) => tick(app, Some(v)),
+        #[cfg(target_os = "macos")]
+        NativeEvent::Sound(loud) => {
+            let _ = app.emit_to("card", "microphone-detected", loud);
+            let state = app.state::<App>();
+            let c = state.core();
+            if c.visible && !c.locked && !c.camera && !c.selecting {
+                drop(c); let _ = app.emit_to("stage", "mic-sound", loud); }
+        }
         NativeEvent::Tick => tick(app, None),
     }
 }
@@ -554,8 +565,8 @@ fn update_hit(app: AppHandle, hit: Hit, furniture: Option<bool>) -> Result<()> {
     if c.locked || c.selecting || c.camera || (if furniture { c.store.settings().mode == Mode::Desktop } else { !c.visible }) { return Ok(()); }
     if hit.w < 1
         || hit.h < 1
-        || hit.w > (if furniture { c.display.screen.w.max(4096) + 512 } else {4096})
-        || hit.h > (if furniture { c.display.screen.h.max(4096) + 512 } else {4096})
+        || hit.w > c.display.screen.w.max(4096).saturating_add(512)
+        || hit.h > c.display.screen.h.max(4096).saturating_add(512)
         || hit.x.abs_diff(0) > 32768
         || hit.y.abs_diff(0) > 32768
         || hit.rows.len() > 8192
@@ -566,7 +577,7 @@ fn update_hit(app: AppHandle, hit: Hit, furniture: Option<bool>) -> Result<()> {
     {
         return Err("无效的命中区域".into());
     }
-    let top = c.store.settings().mode == Mode::Overlay && !c.at_furniture;
+    let top = c.overlay_topmost(c.store.settings().mode);
     drop(c);
     if let Some(w) = ui(&app, if furniture { "furnishings" } else { "stage" }) {
         a.native.shape(hwnd(&w), &hit, top && !furniture, furniture);
@@ -1307,6 +1318,13 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
     }
     Ok(())
 }
+#[tauri::command]
+async fn microphone(enabled: Option<bool>) -> Result<bool> {
+    #[cfg(target_os = "macos")]
+    return tauri::async_runtime::spawn_blocking(move || platform::microphone(enabled)).await.map_err(|e|e.to_string())?;
+    #[cfg(not(target_os = "macos"))]
+    { let _ = enabled; Ok(false) }
+}
 fn main() {
     let app = tauri::Builder::default()
         .register_uri_scheme_protocol("futari-ui", |_, req| {
@@ -1317,7 +1335,7 @@ fn main() {
         })
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
-            updater::ui_bundle_info,updater::ui_bundle_rollback,updater::apply_ui_update,updater::check_update,updater::update_status,
+            microphone, updater::ui_bundle_info,updater::ui_bundle_rollback,updater::apply_ui_update,updater::check_update,updater::update_status,
             desktop_view,
             focused_shortcut,
             capture_desktop,

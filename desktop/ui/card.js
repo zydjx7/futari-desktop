@@ -404,8 +404,8 @@ function paint() {
       ),
     );
   page.append(el("small","桌宠 "+updateState.app+" · 资源 "+(updateState.active || "内置")));
-  page.append(button("check-update","检查更新"));
-  if(updateState.pending) page.append(button("apply-update","发现新内容，刷新兔窝生效"));
+  page.append(row([["check-update", "检查更新"]]));
+  if(updateState.pending) page.append(row([["apply-update", "发现新内容，刷新兔窝生效"]]));
   if (cloudForm) {
     const form = el("form");
     const pass = el("input");

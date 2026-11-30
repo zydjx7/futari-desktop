@@ -20,6 +20,7 @@ const durations = {
   stretch: 3.6,
   nudge: 2.1,
   alert: 1.65,
+  startle: 1.25,
   tilt: 2.4
 };
 const standDrop = .37;
@@ -161,7 +162,7 @@ export class RabbitLife {
       this.state = { kind: next, age: 0, duration };
       this.restBias = null;
     } else if (Object.hasOwn(durations, next)) {
-      if (next === "alert") {
+      if (next === "alert" || next === "startle") {
         this.calm = clamp(this.calm - .35);
         this.waryUntil = this.clock + 25;
       }
@@ -444,6 +445,13 @@ export class RabbitLife {
       p.push = s.kind === "nudge" ? ease(0.22, 0.44, t) * (1 - ease(0.5, 0.68, t)) * weight : 0;
       p.noseDown = weight;
       p.sniff = 2.1 * Math.sin(s.age * 30) * weight;
+    } else if (s.kind === "startle") {
+      // Keep the feet anchored; reuse the alert face as the rabbit recoils and settles.
+      const age = s.release ?? s.age;
+      p.action = "alert";
+      p.weight = ease(0,.12,age)*(1-ease(.65,1.25,age))*release;
+      p.height = .085*pulse(.09,.43,age)*release;
+      p.squash = (.045*pulse(0,.13,age)+.032*pulse(.39,.59,age))*release;
     } else if (s.kind === "listen") {
       const age=s.age;
       const listen=ease(0,.28,age)*(1-.07*ease(1.43,1.60,age))*(1-ease(1.60,2.10,age))*release;

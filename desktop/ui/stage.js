@@ -35,6 +35,7 @@ const { invoke } = window.__TAURI__.core,
   { listen } = window.__TAURI__.event;
 
 
+const isMac = /Mac/.test(navigator.platform);
 const world = document.querySelector("#world"),
   pet = document.querySelector("#pet"),
   sel = document.querySelector("#selection"),
@@ -1062,7 +1063,7 @@ async function apply(v) {
   if (!v.visible || v.selecting) stop();
 
   cameraHost.classList.toggle("desktop-camera", v.desktopCamera);
-  const macCamera = v.camera && /Mac/.test(navigator.platform);
+  const macCamera = v.camera && isMac;
   const fullHabitat = !v.desktopCamera && ((v.camera && (!macCamera || v.wallActive)) || (v.wallActive && (v.settings.mode === "desktop" || v.placed.length > 0)));
   const desktopProps = !v.desktopCamera && !fullHabitat && v.placed.length > 0;
   let targetScene = desktopProps ? "desktop" : "overlay";
@@ -1229,7 +1230,7 @@ function draw(t) {
     }
   }
   if (view.settings.mode === "overlay" && !view.camera && !view.selecting && !contactPending) {
-    const touching = things.some(o => (isNest(o.name) || (o.name === "tunnel" && p.inside > 0)) &&
+    const touching = things.some(o => ((!isMac && isNest(o.name)) || (o.name === "tunnel" && p.inside > 0)) &&
       Math.abs(x - o.x - o.w / 2) < o.w / 2 + side * .12 &&
       ground >= o.y + o.h * .24 && ground <= o.y + o.h + side * .12);
     if (touching !== view.atFurniture) {
@@ -1456,8 +1457,9 @@ function draw(t) {
       minY = clamp(Math.floor(minY), 0, h);
       maxX = clamp(Math.ceil(maxX), minX + 1, w);
       maxY = clamp(Math.ceil(maxY), minY + 1, h);
-      const bw = Math.min(maxX - minX, Math.floor(4096 / ratio));
-      const bh = Math.min(maxY - minY, Math.floor(4096 / ratio));
+      // Limit the sample canvas below, while mapping it over the full visible span.
+      const bw = maxX - minX;
+      const bh = maxY - minY;
       const cols = Math.min(360, Math.max(64, Math.ceil((bw * ratio) / 4)));
       const rowsN = Math.min(220, Math.max(48, Math.ceil((bh * ratio) / 4)));
       size(mask, cols, rowsN);
@@ -1543,6 +1545,13 @@ function handleHover(x, y, now) {
   }
   lastPointer = { x, y, now };
 }
+
+await listen("mic-sound", ({ payload: loud }) => {
+  if (!view?.visible || view.camera || view.selecting || dragActive || propDrag || life.held || occupied() || life.pending) return;
+  if (!loud && ["listen", "startle", "alert"].includes(life.state.kind)) return;
+  life.issue({ key: loud ? (reduced.matches ? "alert" : "startle") : "listen" });
+  play();
+});
 
 await listen("gesture", ({ payload: key }) => {
   if (key === "drop") {

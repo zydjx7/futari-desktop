@@ -334,6 +334,9 @@ pub fn serve(path: &str) -> tauri::http::Response<Vec<u8>> {
         if name == "stage.js" && format!("{:x}", Sha256::digest(&bytes)) ==
             "bd4e1db222d082830d51c2c817426b227c645a8a6f6855547beb6d7483e15d18" {
             include_bytes!("../../ui/stage.js").to_vec()
+        } else if name == "vendor/movement.js" && format!("{:x}", Sha256::digest(&bytes)) ==
+            "c18c5b879e608997b1f16aad2d87f5a9b8e85f2ce5d9840ab1f22893ab7d2cac" {
+            include_bytes!("../../../src/modules/rabbit/movement.client.js").to_vec()
         } else { bytes }
     });
     let mime = match name.rsplit('.').next() {
