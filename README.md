@@ -6,10 +6,10 @@
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Windows 0.2.6 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.6/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.2.9 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.9/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| Windows x64 | [Windows 0.2.11 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.11/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
+| macOS 12 及以上 | [macOS 0.2.11 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.11/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-两个平台分别发布。其他版本和更新记录见 [GitHub Releases](https://github.com/zydjx7/futari-desktop/releases)。
+0.2.11 新增兔耳绒衣、小胖蜂帽、蕾丝窝、棉纸帐篷和暖灯兔笼，小兔也学会了疯狂刨地与甩手洗大脸。穿戴物可以和桌面摆件一起使用。本版修复了 Mac 相机与自定义摆件的位置，签名 UI 更新兼容 0.2.8 及以上版本。其他版本和更新记录见 [GitHub Releases](https://github.com/zydjx7/futari-desktop/releases)。
 
 ## 桌面操作
 
@@ -31,6 +31,8 @@ cd futari-desktop
 ```
 
 在仓库根目录运行对应平台的命令。构建完成后，ZIP 包位于 `desktop/dist/`。
+
+运行桌面测试时，先执行 `node desktop/scripts/prepare.mjs`，再执行 `node --test desktop/tests/*.test.mjs`。云端集成测试需要 Git、npm 和网络连接，会在临时目录检出固定版本的网页版、安装锁定依赖，并用本地模拟的 Workers、D1 和 R2 验证两端互通。
 
 | 构建目标 | 命令 |
 | --- | --- |

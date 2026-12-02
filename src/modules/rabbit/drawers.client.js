@@ -86,6 +86,8 @@ export function sheetContents({ tab, detail, opened, home, mail, more, busy, sce
             : "带回家"
         : prod.nourishment
           ? "喂给它"
+          : prod.category === "wearable"
+            ? detail === "beehat" ? (placed ? "摘下收好" : "给它戴上") : (placed ? "脱下收好" : "给它穿上")
           : placed
             ? "收进小篮子"
             : desktop ? "摆到桌面" : prod.slot === "nest" ? "换上这个窝" : "摆进窝里";
@@ -102,6 +104,7 @@ export function sheetContents({ tab, detail, opened, home, mail, more, busy, sce
   } else if (tab === "bag" || tab === "shop") {
     if (tab === "shop") nodes.append(total(home.balance));
     const grid = el("div", undefined, "item-grid");
+    const wardrobe = el("div", undefined, "item-grid");
     const snacks = el("div", undefined, "item-grid"), decor = el("div", undefined, "item-grid");
     for (const [id, p] of Object.entries(home.shop)) {
       const qty = home.inventory[id] || 0;
@@ -118,9 +121,9 @@ export function sheetContents({ tab, detail, opened, home, mail, more, busy, sce
         el("strong", p.name),
         el("small", tab === "shop" ? p.price + " 颗小橡果" : qty + " 份", "book-tag")
       );
-      (tab === "shop" ? p.nourishment ? snacks : decor : grid).append(tile);
+      (tab === "shop" ? p.category === "snack" ? snacks : p.category === "wearable" ? wardrobe : decor : grid).append(tile);
     }
-    if (tab === "shop") nodes.append(el("h4","小零嘴"),snacks,el("h4","窝里小物"),decor);
+    if (tab === "shop") nodes.append(el("h4","小零嘴"),snacks,el("h4","窝里小物"),decor,el("h4","小衣橱"),wardrobe);
     else if (!grid.children.length) {
       const empty = el("div", undefined, "book-empty");
       empty.append(icon("basket"), el("p", "小篮子还空着。"), button("to-shop", "去小铺子"));

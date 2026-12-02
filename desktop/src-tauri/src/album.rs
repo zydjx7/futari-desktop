@@ -9,12 +9,12 @@ use std::{
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
-pub const MOMENTS: [&str; 16] = [
-    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "loaf", "sploot",
+pub const MOMENTS: [&str; 18] = [
+    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
     "stretch", "flop", "nudge", "alert", "tilt",
 ];
-pub const NOTES: [&str; 23] = [
-    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "loaf", "sploot",
+pub const NOTES: [&str; 25] = [
+    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
     "stretch", "flop", "nudge", "alert", "tilt", "peek", "rest", "hop", "tunnel", "listen",
     "quiet", "scenery",
 ];

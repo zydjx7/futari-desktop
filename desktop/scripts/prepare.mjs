@@ -5,10 +5,12 @@ const desktop = fileURLToPath(new URL("../", import.meta.url));
 const rabbit = path.resolve(desktop, "../src/modules/rabbit");
 const album = path.resolve(desktop, "../src/modules/album");
 const ui = path.join(desktop, "build/ui");
-for (const dir of ["vendor/scenes", "art"])
+for (const dir of ["vendor/scenes","vendor/art", "art"])
   await mkdir(path.join(ui, dir), { recursive: true });
 await cp(path.join(desktop, "ui"), ui, { recursive: true });
 for (const [source, target] of [
+  ["groom2","groom2.client"],
+  ["art/groom2-layout","art/groom2-layout.client"],
   ["motion", "motion"],
   ["groom", "groom.client"],
   ["groom-bridge", "groom-bridge.client"],
@@ -56,7 +58,7 @@ const albumCss = (
   await readFile(path.join(album, "album.css"), "utf8")
 ).replaceAll("/app/album/paper.webp", "../art/paper.webp");
 await writeFile(path.join(ui, "vendor/album.css"), albumCss);
-for (const name of ["caramel", "actions", "goods", "stationery", "paper", "photography"])
+for (const name of ["caramel", "actions", "wardrobe-actions", "goods", "stationery", "paper", "photography"])
   await copyFile(
     path.join(rabbit, "art", name + ".webp"),
     path.join(ui, "art", name + ".webp"),

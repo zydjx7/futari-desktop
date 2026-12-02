@@ -85,6 +85,7 @@ impl App {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct View {
+    album_moments: &'static [&'static str],
     name: String,
     atmosphere: String,
     settings: Settings,
@@ -106,6 +107,7 @@ struct View {
 fn view(a: &App) -> View {
     let c = a.core();
     View {
+        album_moments: &album::MOMENTS,
         name: c.name().to_owned(),
         atmosphere: c.atmosphere().to_owned(),
         settings: c.store.settings(),
@@ -155,7 +157,8 @@ fn sync(app: &AppHandle, force: bool) {
         }
         let interactive = c.selecting || c.camera;
         let visible = !c.locked && (c.selecting || c.camera || s.mode != Mode::Hidden);
-        let placed = if s.cloud { !c.cloud_placed.is_empty() } else { !c.store.placed().is_empty() };
+        let items = if s.cloud { c.cloud_placed.as_slice() } else { c.store.placed() };
+        let placed = items.iter().any(|id| !matches!(id.0.as_str(), "beehat" | "bunnyhoodie"));
         if !placed || s.mode != Mode::Overlay || interactive || c.locked { c.at_furniture = false; }
         let topmost = interactive || c.overlay_topmost(s.mode);
         let separate_props = placed && s.mode != Mode::Desktop && !interactive && !c.locked;
@@ -680,7 +683,7 @@ fn set_option(app: AppHandle, option: Setting) -> Result<()> {
         }
         Setting::Gesture(key) => {
             const ALLOWED: &[&str] = &[
-                "pet", "stand", "alert", "groom", "tilt", "sniff", "listen",
+                "pet", "stand", "alert", "groom", "groom2", "dig", "tilt", "sniff", "listen",
                 "peek", "back", "loaf", "sploot", "flop", "stretch",
                 "tunnel", "ball", "bed", "bowl",
             ];
@@ -1072,6 +1075,10 @@ async fn save_print(app: AppHandle, filename: String, image_base64: String) -> R
     Err("下载文件夹同名文件过多".into())
 }
 #[tauri::command]
+async fn stage_satiety(app: AppHandle) -> Result<u32> {
+    Ok(home(app).await?.satiety)
+}
+#[tauri::command]
 async fn home(app: AppHandle) -> Result<Home> {
     let a = app.state::<App>();
     let _guard = a.account.lock().await;
@@ -1350,6 +1357,7 @@ fn main() {
             finish_fence,
             tend,
             stage_act,
+            stage_satiety,
             exit_stage_mode,
             open_card,
             food_drag,

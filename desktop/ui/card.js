@@ -5,6 +5,7 @@ import { configureAlbum } from "./vendor/paper.js";
 import { mountAlbum } from "./vendor/book.js";
 import { savePolaroidPrint } from "./album-bridge.js";
 import { handleShortcut } from "./shortcuts.js";
+import { extraPose, requestId, sendLegacyGesture } from "./legacy-ui.js";
 
 const { invoke } = window.__TAURI__.core,
   { listen } = window.__TAURI__.event;
@@ -260,7 +261,7 @@ function paint() {
         desktop: true,
       }),
     );
-    if (tab === "bag" && detail && home?.inventory[detail] && home.shop[detail]?.nourishment === 0) {
+    if (tab === "bag" && detail && home?.inventory[detail] && home.shop[detail]?.category === "decor") {
       page.querySelector(".item-postcard").append(
         sizeControl(home.shop[detail].name+"大小", "furnishingScale",
           s.furnishings?.[detail]?.scale ?? s.prop_scale, detail),
@@ -275,6 +276,8 @@ function paint() {
         ["gesture", "站立张望", "stand"],
         ["gesture", "警觉竖耳", "alert"],
         ["gesture", "洗脸理毛", "groom"],
+        ["gesture", "甩手洗大脸", "groom2"],
+        ["gesture", "疯狂刨地", "dig"],
         ["gesture", "歪头", "tilt"],
         ["gesture", "嗅探", "sniff"],
         ["gesture", "侧耳听", "listen"],
@@ -289,7 +292,7 @@ function paint() {
         if (view.placed.includes("tunnel")) poses.push(["gesture", "钻木桶", "tunnel"]);
         if ((view.placed || []).includes("ball"))
           poses.push(["gesture", "拱柳枝球", "ball"]);
-        if (view.placed.some(id => ["bed","toastbed","knitbed"].includes(id)))
+        if (view.placed.some(id => ["bed","toastbed","knitbed","lacebed"].includes(id)))
           poses.push(["gesture", "上小床", "bed"]);
         if (view.placed.includes("bowl")) poses.push(["gesture", "去食盆", "bowl"]);
       }
@@ -301,6 +304,7 @@ function paint() {
     if (!albumLife) {
       albumLife = new AbortController();
       setAlbumName = mountAlbum(page, {
+        moments: view.albumMoments || Object.keys(catalog.moments).filter(id => !extraPose(id)),
         signal: albumLife.signal,
         rabbitName: view.name,
         observe: (moment) => {
@@ -572,12 +576,22 @@ async function command(e) {
   busy = true;
   b.disabled = true;
   try {
-    if(a==="check-update"){await invoke("check_update");updateState=await invoke("update_status");paint();if(!updateState.pending)msg("已经是最新内容。");return;}
+    if (a === "check-update") {
+      if (updateState.app === "0.2.8" && !view.settings.cloud) {
+        msg("0.2.8 仅支持从云端兔窝检查更新。本机自养可安装新版桌宠。");
+        return;
+      }
+      await invoke("check_update");
+      updateState = await invoke("update_status");
+      paint();
+      if (!updateState.pending) msg("已经是最新内容。");
+      return;
+    }
     if(a==="apply-update"){await invoke("apply_ui_update");return;}
     if (["buy", "feed", "place", "letter"].includes(a)) {
       const kind = a === "letter" ? "open-letter" : a;
       const key = kind + ":" + it;
-      if (pending?.key !== key) pending = { key, id: crypto.randomUUID() };
+      if (pending?.key !== key) pending = { key, id: requestId() };
       await invoke("tend", {
         action: {
           kind,
@@ -616,7 +630,10 @@ async function command(e) {
       await refresh();
       return;
     } else if (a === "gesture") {
-      await opt("gesture", it);
+      if (!view.albumMoments && extraPose(it)) {
+        if (view.settings.mode === "hidden") throw Error("小兔现在处于隐身状态，先切回桌面或陪工模式吧");
+        sendLegacyGesture(it);
+      } else await opt("gesture", it);
       return;
     } else if (["mode", "patrol"].includes(a)) await opt(a, it);
     else if (["folder", "refresh", "close-sheet"].includes(a))

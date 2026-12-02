@@ -70,7 +70,7 @@ test("desktop scale and nest contact use CSS pixels at every size", () => {
     const dest = nestDestination(bed, 1000, 600);
     assert.equal(dest.x, .4);
     assert.ok(Math.abs(dest.y * 600 - (300 - size * .37)) < 1e-9);
-    for (const name of ["knitbed", "toastbed"]) {
+    for (const name of ["knitbed", "toastbed", "lacebed"]) {
       const other = nestDestination({...bed, name}, 1000, 600);
       assert.ok(Math.abs(other.y * 600 - (300 - size * .28)) < 1e-9);
     }

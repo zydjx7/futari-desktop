@@ -23,6 +23,7 @@ export function createPaper() {
       };
     },
     props: {
+      tent:[.205,.66], cage:[.56,.64],
       bell: [0.1,0.64],
       applewood: [0.36,0.89],
       mat: [0.82,0.87],
@@ -30,9 +31,9 @@ export function createPaper() {
 
       bowl: [0.24, 0.785],
       tunnel: [0.82, 0.572],
-      bed: [0.48, 0.77],
+      bed: [0.46, 0.86],
       ball: [0.66, 0.84],
-      lamp: [0.54, 0.65]
+      lamp: [0.86, 0.79]
     }
   };
 }

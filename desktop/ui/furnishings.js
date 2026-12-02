@@ -1,4 +1,6 @@
 import { furnitureChannel } from "./furniture-channel.js";
+import { applyLegacyMatte } from "./legacy-ui.js";
+applyLegacyMatte();
 
 const publish = furnitureChannel(data => {
   if (!Array.isArray(data?.tiles)) return;

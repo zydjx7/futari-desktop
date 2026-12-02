@@ -44,6 +44,7 @@ fn main() {
         "finish_fence",
         "tend",
         "stage_act",
+        "stage_satiety",
         "exit_stage_mode",
         "open_card",
         "food_drag",

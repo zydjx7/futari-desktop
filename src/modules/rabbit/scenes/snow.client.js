@@ -68,6 +68,7 @@ export async function createSnow(texture, signal) {
     depth,
     size: (w, h, x, y) => Math.min(h * (0.086 + 0.255 * depth(x, y) ** 0.92), w * 0.49),
     props: {
+      tent:[.39,.74], cage:[.68,.68],
       bell: [0.12,0.64],
       applewood: [0.33,0.94],
       mat: [0.92,0.9],
@@ -77,7 +78,7 @@ export async function createSnow(texture, signal) {
       tunnel: [0.85, 0.64],
       bed: [0.57, 0.91],
       ball: [0.74, 0.91],
-      lamp: [0.61, 0.69]
+      lamp: [0.85, 0.87]
     },
     wander(i, x) {
       switch (i % 8) {
@@ -94,7 +95,7 @@ export async function createSnow(texture, signal) {
         case 5:
           return { key: "go", x: 0.66, y: 0.775, gait: "hop", after: "loaf" };
         case 6:
-          return { key: "groom" };
+          return { key: Math.random()<.5 ? "groom" : "groom2" };
         default:
           return {
             key: "go",

@@ -1,4 +1,5 @@
 import { furnitureChannel } from "./furniture-channel.js";
+import { applyLegacyMatte, extraPose, listenLegacyGesture, requestId } from "./legacy-ui.js";
 import art from "./vendor/layout.js";
 import actions from "./vendor/action-layout.js";
 import { Puppet, clamp, ease, foreContact, poseCels } from "./vendor/motion.js";
@@ -9,7 +10,7 @@ import { bowl, tunnelBack, tunnelFront, tunnelPlacement, nightLight } from "./ve
 import { daylight, lightWash, nightFigure } from "./vendor/light.js";
 import {
   icon,
-  loadGoods, paintIcon, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals,
+  loadGoods, paintIcon, isWearable, shelterTrip, shelterPlacement, drawTentRim, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals,
   paintWillow,
   willowShape,
   willowRestAngle,
@@ -36,6 +37,7 @@ const { invoke } = window.__TAURI__.core,
 
 
 const isMac = /Mac/.test(navigator.platform);
+applyLegacyMatte();
 const world = document.querySelector("#world"),
   pet = document.querySelector("#pet"),
   sel = document.querySelector("#selection"),
@@ -49,8 +51,8 @@ const actor = stamp.getContext("2d"),
   ink = pet.getContext("2d"),
   terrain = world.getContext("2d");
 
-const [atlas, icons, limbs, paperTex] = await Promise.all(
-  ["caramel", "stationery", "actions", "paper"].map((n) =>
+const [atlas, icons, limbs, paperTex, extensionImage] = await Promise.all(
+  ["caramel", "stationery", "actions", "paper", "wardrobe-actions"].map((n) =>
     image(new URL("./art/" + n + ".webp", import.meta.url).href),
   ),
 );
@@ -67,17 +69,19 @@ function separateFurniture() {
 function sendFurniture() {
   const tiles = [];
   if (separateFurniture()) {
-    const ratio = typeof BroadcastChannel === "function" ? Math.min(devicePixelRatio || 1, 2) : 1;
     for (const o of [...things].sort((a,b) => a.z-b.z)) {
       if (o.name === "lamp") continue;
-      const padding = o.name === "lantern" ? o.w * .5 : 2;
+      const padding = ["lantern","cage"].includes(o.name) ? o.w * .5 : 2;
       const x = Math.floor(o.x-padding), y = Math.floor(o.y-padding);
       const width = Math.ceil(o.x+o.w+padding-x), height = Math.ceil(o.y+o.h+padding-y);
+      // Older WebKit sends base64 tiles through a single localStorage entry.
+      const ratio = typeof BroadcastChannel === "function" ? Math.min(devicePixelRatio || 1, 2)
+        : Math.min(1, Math.sqrt(300000 / (things.length * width * height)));
       const tile = document.createElement("canvas");
       tile.width = Math.ceil(width*ratio);
       tile.height = Math.ceil(height*ratio);
       const c = tile.getContext("2d");
-      c.scale(ratio,ratio);
+      c.scale(tile.width / width, tile.height / height);
       c.translate(-x,-y);
       if (o.name === "tunnel") c.drawImage(sprites.back, o.x,o.y,o.w,o.h);
       if (o.name === "ball") o.shape = willowShape(o.x+o.w/2,o.base,o.w,ballAngle);
@@ -152,7 +156,7 @@ const sprites = {
 const rim = sprites.tunnel;
 const rimPixels = rim.getContext("2d").getImageData(0, 0, rim.width, rim.height).data;
 const paperPattern = terrain.createPattern(paperTex, "repeat");
-const puppet = new Puppet(atlas, art, { ...actions, image: limbs });
+const puppet = new Puppet(atlas, art, { ...actions, image: limbs, extensionImage });
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 configureAlbum({
@@ -293,14 +297,15 @@ let homeRequest = 0;
 let nextSatietyRead = 0;
 async function refreshSatiety() {
   nextSatietyRead = performance.now() + 300_000;
+  if (!view?.albumMoments) return;
   const request = ++homeRequest;
   try {
-    const home = await invoke("home");
-    if (request === homeRequest) satiety = home.satiety ?? 70;
+    const value = await invoke("stage_satiety");
+    if (request === homeRequest) satiety = value;
   } catch { /* Keep the last room reading while offline. */ }
 }
 
-const isNest = name => ["bed","toastbed","knitbed"].includes(name);
+const isNest = name => ["bed","toastbed","knitbed","lacebed"].includes(name);
 
 life.habitat = (routes = true) => {
   if (view?.visible && performance.now() >= nextSatietyRead) refreshSatiety();
@@ -314,6 +319,7 @@ life.habitat = (routes = true) => {
   const bowl = things.find(o => o.name === "bowl");
   return {
     desktop: true, satiety,
+    shelter: routes && shelterTrip(things, life.autoIndex, innerWidth, h),
     mat: mat && { key: "go", x: (mat.x + mat.w / 2) / innerWidth, y: (mat.y + mat.h * .72) / h },
     quietSpot: quiet && { key: "go", x: (quiet.x + quiet.w * .94) / innerWidth, y: quiet.base / h - .012 },
     tunnel: log && { key: "go", x: (log.x + log.w * .348) / innerWidth, y: log.base / h + .04, after: "tunnel" },
@@ -343,25 +349,28 @@ function layout() {
   currentLight = daylight(view.atmosphere || "auto");
   lastLightKey = (view.atmosphere || "auto") + ":" + currentLight;
   const placed = view.placed || [];
+  puppet.wear = placed.find(isWearable);
+  puppet.snow = scene.id === "snow";
   const area = workMetrics(view,w,h);
+  const cameraLayout = view.camera && !isMac;
   for (const [anchor, [defaultX, defaultZ]] of Object.entries(scene.props || {})) {
-    const name = anchor === "bed" ? (placed.find(id=>["toastbed","knitbed"].includes(id)) || "bed")
+    const name = anchor === "bed" ? (placed.find(id=>["toastbed","knitbed","lacebed"].includes(id)) || "bed")
         : anchor === "lamp" && placed.includes("lantern") ? "lantern" : anchor;
       if ((name !== "lamp" || scene.id === "desktop") && !placed.includes(name)) continue;
     if (name === "lantern" && currentLight === "day") continue;
       if (name === "lamp" && currentLight !== "night") continue;
     const settings = view.settings.furnishings?.[name];
-    const saved = !view.camera && (propDrag?.name === name ? propDrag.position : settings?.position);
+    const saved = !cameraLayout && (propDrag?.name === name ? propDrag.position : settings?.position);
     const x = saved ? area.wx + saved[0]*area.ww : defaultX;
     let z = saved ? area.wy + saved[1]*area.wh : defaultZ;
     const propBase = desktopSize(w,h,settings?.scale ?? view.settings.prop_scale);
-    const unit = view.camera ? Math.min(w,h*1.45)*(scene.propScale ?? .79) : propBase*5;
+    const unit = cameraLayout ? Math.min(w,h*1.45)*(scene.propScale ?? .79) : propBase*5;
     const approachY = z + 0.04;
     let width, left;
     if (name === "tunnel") {
       let entryX = x;
       for (let i = 0; i < 3; i++) {
-        width = ((view.camera ? scene.size(w, h, entryX, approachY) : propBase) * 1.085 * 474) / 258;
+        width = ((cameraLayout ? scene.size(w, h, entryX, approachY) : propBase) * 1.085 * 474) / 258;
         left = Math.max(0, Math.min(w * x - width / 2, w * 0.986 - width));
         entryX = (left + 0.348 * width) / w;
       }
@@ -393,7 +402,7 @@ function layout() {
     }
     things.push({
       name,
-      z: ["bed","mat","toastbed","knitbed"].includes(name) ? z - 0.155 : z,
+      z: ["tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
       x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
       y: bottom - height,
       w: width,
@@ -454,7 +463,7 @@ function makePaperHabitat(v) {
   const w = innerWidth || 1280,
     h = innerHeight || 720;
   const { wx, wy, ww, wh } = workMetrics(v, w, h);
-  const scale = v.camera ? 1 : 0.55;
+  const scale = v.camera && !isMac ? 1 : 0.55;
   const base = createPaper();
   return {
     ...base,
@@ -542,7 +551,7 @@ function advanceBall(p, w, h) {
 }
 
 function groundThing(c, o) {
-    if (Object.hasOwn(furnishingSize,o.name)) return drawFurnishing(c,icons,o,life.clock,currentLight);
+    if (Object.prototype.hasOwnProperty.call(furnishingSize,o.name)) return drawFurnishing(c,icons,o,life.clock,currentLight);
   if (!scene?.props?.[o.name]) {
     c.save();
     if (view.settings.wallpaper && !view.camera && view.wallActive) c.globalCompositeOperation = "destination-out";
@@ -663,18 +672,20 @@ function act(key, item, atBowl = false) {
     if (!nest) return false;
     const dest = nestDestination(nest, innerWidth, innerHeight);
     const visit = bedVisits++;
-    const rest = key === "bed" ? ["sploot","flop","loaf"][visit % 3] : furnitureTask(key,visit);
+    const rest = furnitureTask(key,visit);
     life.go(dest.x, dest.y, rest);
     play();
     return true;
   }
-  if (Object.hasOwn(furnishingSize,key)) {
+  if (Object.prototype.hasOwnProperty.call(furnishingSize,key)) {
       const obj=things.find(o=>o.name===key);
       if(!obj)return false;
       obj.touched=life.clock;
       const visit=furnishingVisits.get(key) || 0;
       furnishingVisits.set(key,visit+1);
-      life.go((obj.x+obj.w*(key==="teaset" ? .94 : .5))/innerWidth,obj.base/innerHeight-.012,furnitureTask(key,visit));
+      const shelter = shelterTrip([obj],visit,innerWidth,innerHeight);
+      if (shelter) life.issue(shelter);
+      else life.go((obj.x+obj.w*(key==="teaset" ? .94 : .5))/innerWidth,obj.base/innerHeight-.012,furnitureTask(key,visit));
       play();return true;
     }
   if (key === "tunnel") {
@@ -759,7 +770,7 @@ function handlePick(pick, x, y) {
     handleBowlClick();
     return;
   }
-  if (Object.hasOwn(furnishingSize,pick) || pick === "tunnel" || pick === "ball" || pick === "bed") {
+  if (Object.prototype.hasOwnProperty.call(furnishingSize,pick) || pick === "tunnel" || pick === "ball" || pick === "bed") {
     act(pick);
     return;
   }
@@ -853,7 +864,8 @@ function poseIn(cropBox) {
       sideHead = puppet.landmark("head", face, p)
         ? probe("head")
         : visible(0.38 * dir, 0.25) || visible(0.32 * dir, 0.44);
-    if (["groom", "stand", "alert", "tilt"].includes(action) && head)
+    if (action === "groom2" && face.view === "side" && sideHead) return action;
+    if (["dig", "groom", "stand", "alert", "tilt"].includes(action) && head)
       return action;
     if (action === "sniff" && (sideHead || (face.view === "front" && head)))
       return "sniff";
@@ -940,7 +952,10 @@ function observeMoment(moment) {
   if (!figure || occupied()) return false;
   if (moment === "tunnel") return act("tunnel");
   if (moment === "stump") life.go(0.293, 0.823, "peek", "hop");
-  else if (moment === "nap") life.go(0.66, 0.775, "loaf");
+  else if (moment === "nap") {
+    const [x,y]=scene?.props?.lamp || [.66,.775];
+    life.go(x-.06,y+.055,"loaf");
+  }
   else if (moment === "nudge") return act("ball");
   else if (moment === "leap") life.go(life.x > 0.5 ? 0.28 : 0.73, life.y);
   else {
@@ -950,7 +965,7 @@ function observeMoment(moment) {
       chew: "nibble",
       sniff: "sniff",
       stand: "stand",
-      groom: "groom",
+      groom: "groom", dig: "dig", groom2: "groom2",
       loaf: "loaf",
       sploot: "sploot",
       stretch: "stretch",
@@ -1004,7 +1019,7 @@ const cameraSceneProxy = {
     const now = new Date();
     const shot = {
       photo,
-      id: crypto.randomUUID(),
+      id: requestId(),
       captured: +now,
       offset: -now.getTimezoneOffset(),
       scene: (view.desktopCamera || currentSceneId === "overlay" || currentSceneId === "desktop") ? "desktop" : currentSceneId === "snow-forest" ? "snow" : "paper",
@@ -1012,6 +1027,8 @@ const cameraSceneProxy = {
       pose: poseIn(cropBox),
       title: "",
     };
+    if (!view.albumMoments && extraPose(shot.pose))
+      shot.pose = shot.pose === "groom2" ? "groom" : "quiet";
     if (view.desktopCamera) {
       const crop = [cropBox.x / innerWidth, cropBox.y / innerHeight,
         cropBox.side / innerWidth, cropBox.side / innerHeight];
@@ -1063,9 +1080,11 @@ async function apply(v) {
   if (!v.visible || v.selecting) stop();
 
   cameraHost.classList.toggle("desktop-camera", v.desktopCamera);
+  puppet.wear = v.placed.find(isWearable);
+  const hasFurniture = v.placed.some(id => !isWearable(id));
   const macCamera = v.camera && isMac;
-  const fullHabitat = !v.desktopCamera && ((v.camera && (!macCamera || v.wallActive)) || (v.wallActive && (v.settings.mode === "desktop" || v.placed.length > 0)));
-  const desktopProps = !v.desktopCamera && !fullHabitat && v.placed.length > 0;
+  const fullHabitat = !v.desktopCamera && ((v.camera && (!macCamera || v.wallActive)) || (v.wallActive && (v.settings.mode === "desktop" || hasFurniture)));
+  const desktopProps = !v.desktopCamera && !fullHabitat && hasFurniture;
   let targetScene = desktopProps ? "desktop" : "overlay";
   if (fullHabitat) {
     targetScene = v.settings.scene === "clear" ? (v.camera && !macCamera ? "paper" : "snow-forest") : v.settings.scene;
@@ -1087,6 +1106,7 @@ async function apply(v) {
     const version = ++generation;
     scene?.dispose?.();
     scene = null;
+    puppet.snow = false;
     things = [];
     layers = [];
     world.hidden = true;
@@ -1107,7 +1127,7 @@ async function apply(v) {
         life.x = next.x;
         life.y = next.y;
       }
-    } else if (!v.visible && !v.placed.length) {
+    } else if (!v.visible && !hasFurniture) {
       currentKey = "pending";
     } else {
       sceneLoading = (async () => {
@@ -1117,10 +1137,10 @@ async function apply(v) {
             next.dispose?.();
             return;
           }
-          if (!v.camera) {
+          if (!v.camera || macCamera) {
             next.size = (w, h) => field(view, w, h, devicePixelRatio || 1).size;
           }
-          if (!v.camera && v.settings.mode === "overlay") {
+          if ((!v.camera || macCamera) && v.settings.mode === "overlay") {
             next.floor = () => desktopSize(innerWidth,innerHeight,view.settings.rabbit_scale) / innerHeight;
             next.wander = (i,x) => {
               const task = clearPack().wander(i,x);
@@ -1163,7 +1183,7 @@ async function apply(v) {
 function tick(t) {
   frame = 0;
   if (!view?.visible || view.selecting) return;
-  const wait = life.state.kind === "idle" ? 65 : 32;
+  const wait = life.state.kind === "groom2" ? 16 : life.state.kind === "idle" ? 65 : 32;
   if (!previous || t - previous >= wait) {
     if (
       above &&
@@ -1214,6 +1234,7 @@ function draw(t) {
   const log = scene ? things.find((o) => o.name === "tunnel") : null;
   let z = life.y;
   ({ x, ground, size: side, z } = tunnelPlacement(log, x, ground, side, z, p));
+  ({ground,size:side} = shelterPlacement(things,x,ground,side));
   if (p.foreSlip) {
     const span = scene
       ? w
@@ -1230,7 +1251,7 @@ function draw(t) {
     }
   }
   if (view.settings.mode === "overlay" && !view.camera && !view.selecting && !contactPending) {
-    const touching = things.some(o => ((!isMac && isNest(o.name)) || (o.name === "tunnel" && p.inside > 0)) &&
+    const touching = things.some(o => ((!isMac && (isNest(o.name) || o.name === "tent" || o.name === "cage")) || (o.name === "tunnel" && p.inside > 0)) &&
       Math.abs(x - o.x - o.w / 2) < o.w / 2 + side * .12 &&
       ground >= o.y + o.h * .24 && ground <= o.y + o.h + side * .12);
     if (touching !== view.atFurniture) {
@@ -1350,6 +1371,7 @@ function draw(t) {
 
   c.drawImage(stamp, ox, oy, extent, extent);
 
+  drawTentRim(c,icons,things,x,ground,currentLight);
   if (p.heart > 0.01) {
     c.save();
     c.globalAlpha = p.heart;
@@ -1483,7 +1505,7 @@ function draw(t) {
       if (log) hitCtx.drawImage(sprites.back, log.x, log.y, log.w, log.h);
       for (const o of interactiveProps) {
         if (o.name === "ball") paintWillow(hitCtx, icons, o.shape);
-        else if (o.name === "bed" || Object.hasOwn(furnishingSize,o.name))
+        else if (o.name === "bed" || Object.prototype.hasOwnProperty.call(furnishingSize,o.name))
           paintIcon(hitCtx, icons, o.name, o.x + o.w / 2, o.y + o.h / 2, o.w);
         else {
           const tile = sprites[o.name];
@@ -1546,8 +1568,13 @@ function handleHover(x, y, now) {
   lastPointer = { x, y, now };
 }
 
+listenLegacyGesture(key => {
+  if (view?.visible && !view.albumMoments && !view.camera && !view.selecting) act(key);
+});
+
 await listen("mic-sound", ({ payload: loud }) => {
   if (!view?.visible || view.camera || view.selecting || dragActive || propDrag || life.held || occupied() || life.pending) return;
+  if ([life.state.kind, life.state.next, life.follow, life.trip?.after?.key, life.trip?.after].some(extraPose)) return;
   if (!loud && ["listen", "startle", "alert"].includes(life.state.kind)) return;
   life.issue({ key: loud ? (reduced.matches ? "alert" : "startle") : "listen" });
   play();

@@ -9,7 +9,7 @@ export const icons = {
   basket: 7,
   store: 8
 };
-const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern"];
+const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern", "bunnyhoodie", "beehat", "lacebed", "tent", "cage"];
 let goodsSheet;
 export function loadGoods() {
   if (!goodsSheet) {
@@ -20,6 +20,11 @@ export function loadGoods() {
   return goodsSheet;
 }
 export const stories = {
+  bunnyhoodie: "软乎乎的奶白羊羔绒，连帽顶上还立着一对假兔耳。扣好胸口小粉结，只露出圆滚滚的焦糖脸颊。",
+  beehat: "焦糖棕和鹅黄一针针钩出来的毛线小帽。两只真耳朵从耳洞探出来，头顶的小毛球跟着一晃一晃。",
+  lacebed: "粉白格子裹着一圈软绵绵的蕾丝花边，垫着碎花小棉布。它把下巴搁在花边上，很快就能打起小呼噜。",
+  tent: "印着小爪印的八角透气小帐篷，拉开门帘就是一方安心天地。不管是草坡还是雪地，里面都铺着软毯子。",
+  cage: "怕它着凉，角落里亮起暖烘烘的小吊灯。草架塞得满当当，透明小门一直敞着，它爱来就来。",
   dandelion: "晒干的鹅黄花瓣还带着草坡的风。它凑近闻了又闻，先咬住最圆的那一朵。",
   apple: "切得薄薄的，果心像一枚小星星。嚼起来咔嚓咔嚓，耳朵都跟着轻轻晃。",
   strawberry: "粉扑扑的一小颗，甜味藏不住。吃完了，它还会把小鼻尖舔得干干净净。",
@@ -50,7 +55,7 @@ export function icon(name) {
   const ix = goods.indexOf(name);
   if (ix >= 0) {
     i.classList.add("goods-icon");
-    i.style.backgroundPosition = (ix % 4 * 100 / 3) + "% " + Math.floor(ix / 4) * 50 + "%";
+    i.style.backgroundPosition = (ix % 4 * 100 / 3) + "% " + Math.floor(ix / 4) * 100 / 3 + "%";
     return i;
   }
   const cell = icons[name];
@@ -131,11 +136,18 @@ export function paintWillow(c, sheet, ball) {
   c.restore();
 }
 
-export const furnishingSize = {toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14};
-export function furnitureTask(id, visit) {
+export const furnishingSize = {toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38};
+export const isWearable = id => id === "bunnyhoodie" || id === "beehat";
+export function furnitureTask(id, visit, random = Math.random) {
+  if (["bed","lacebed","toastbed","knitbed","mat"].includes(id) && random() < .25)
+    return {key:"dig", follow:visit % 2 ? "sploot" : "loaf"};
   switch(id) {
     case "toastbed": return visit % 4 === 3 ? "sploot" : "loaf";
     case "knitbed": return visit % 2 ? "flop" : "loaf";
+    case "bed":
+    case "lacebed": return ["loaf","sploot","flop"][visit % 3];
+    case "tent": return ["loaf","peek",{key:"dig",follow:"loaf"}][visit % 3];
+    case "cage": return ["loaf","sploot","nibble"][visit % 3];
     case "mat": return visit % 2 ? "sploot" : "flop";
     case "applewood": return {key:"sniff",follow:"nibble"};
     case "bell": return {key:visit%2?"alert":"listen",follow:"tilt"};
@@ -143,9 +155,57 @@ export function furnitureTask(id, visit) {
     case "lantern": return visit%2?"peek":"loaf";
   }
 }
+export function shelterTrip(things,visit,width,height) {
+  const shelters = things.filter(o => o.name === "tent" || o.name === "cage");
+  if (!shelters.length) return null;
+  const o = shelters[visit % shelters.length];
+  const after = furnitureTask(o.name,visit);
+  const x = o.name === "tent" ? .5 : after === "nibble" ? .65 : .32;
+  return {key:"go", x:(o.x+o.w*x)/width, y:(o.y+o.h*.74)/height, after};
+}
+// Let the animal recede to blanket scale at the doorway, including when the
+// walking floor clips the final waypoint on a shallow screen.
+export function shelterPlacement(things,x,ground,size) {
+  for (const o of things) {
+    if(o.name!=="tent" && o.name!=="cage") continue;
+    const u=(x-o.x)/o.w, v=(ground-o.y)/o.h;
+    const door = o.name==="tent" ? .50 : .48;
+    const horizontal = Math.max(0,Math.min(1,(.39-Math.abs(u-door))/.16));
+    const vertical = Math.max(0,Math.min(1,(1.18-v)/.18,(v-.48)/.17));
+    const depth = horizontal*vertical;
+    const blanket = o.name==="cage" ? .67 : .69;
+    if(depth>0) return {
+      ground:ground-Math.max(0,v-blanket)*o.h*depth,
+      size:size+(Math.min(size,o.h*(o.name==="tent" ? .195 : .265))-size)*depth
+    };
+  }
+  return {ground,size};
+}
+export function drawTentRim(c,sheet,things,x,y,light) {
+  const o=things.find(o=>(o.name==="tent" || o.name==="cage") &&
+    Math.abs(x-o.x-o.w*.48)<o.w*.29 && y>=o.y+o.h*.57 && y<o.y+o.h*.84);
+  if(!o) return;
+  c.save();
+  c.translate(o.x,o.y); c.scale(o.w,o.h);
+  if(o.name==="cage" && light==="night"){
+    const glow=c.createRadialGradient(.28,.51,.015,.31,.57,.27);
+    glow.addColorStop(0,"rgba(255,185,85,.27)");glow.addColorStop(1,"rgba(255,196,104,0)");
+    c.fillStyle=glow;c.fillRect(.035,.27,.62,.46);
+  }
+  c.beginPath();
+  if(o.name==="tent"){
+    // Lower piping and both upright edges of the open front panel.
+    c.rect(.29,.685,.43,.049);c.rect(.289,.49,.026,.20);c.rect(.688,.49,.024,.20);
+  } else {
+    c.rect(.035,.712,.78,.055);c.rect(.814,.34,.018,.37);
+  }
+  c.clip();
+  paintIcon(c,sheet,o.name,.5,.5,1);
+  c.restore();
+}
 export function snackTask(id){
   if(id==="dandelion") return {key:"sniff", follow:"eat"};
-  return {key:"eat",follow:id==="strawberry"?"groom":id==="apple"?"apple-heart":null};
+  return {key:"eat",follow:id==="strawberry"?(Math.random()<.5?"groom":"groom2"):id==="apple"?"apple-heart":null};
 }
 export function drawFurnishing(c, sheet, o, clock, light) {
   const {name,w,h}=o, age=clock-(o.touched??-10), swing=age<2?Math.exp(-2*age)*Math.sin(12*age):0;
@@ -167,9 +227,10 @@ export function drawFurnishing(c, sheet, o, clock, light) {
     const t=clock%2/2;c.strokeStyle="rgba(248,227,195,"+(.34*Math.sin(t*Math.PI))+")";c.beginPath();
     c.moveTo(-w*.16,-h*(.22+t*.1));c.quadraticCurveTo(-w*.10,-h*.4,-w*(.16+.02*Math.sin(clock)),-h*(.4+t*.14));c.stroke();
   }
-  if(name==="lantern" && light!=="day"){
-    const glow=c.createRadialGradient(0,0,0,0,0,w*.76);
-    glow.addColorStop(0,"rgba(255,195,99,"+(.23+.14*Math.abs(swing))+")");glow.addColorStop(1,"rgba(255,207,123,0)");
+  if((name==="lantern" || name==="cage") && light!=="day"){
+    if(name==="cage") c.translate(-w*.20,-h*.04);
+    const glow=c.createRadialGradient(0,0,0,0,0,w*(name==="cage" ? .39 : .76));
+    glow.addColorStop(0,"rgba(255,195,99,"+((name==="cage" ? .43 : .23)+.14*Math.abs(swing))+")");glow.addColorStop(1,"rgba(255,207,123,0)");
     c.fillStyle=glow;c.fillRect(-w,-w,2*w,2*w);
   }
   c.restore();

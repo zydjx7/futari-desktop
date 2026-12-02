@@ -63,7 +63,7 @@ export async function loadScenery(id) {
               Math.max(0.05, 1 - spec.horizon)),
       ),
     props: {
-      bell:[.12,g0],applewood:[.33,g1],mat:[.93,g1],teaset:[.42,(g0+g1)/2],
+      tent:[.22,g0],cage:[.55,g0],bell:[.12,g0],applewood:[.33,g1],mat:[.93,g1],teaset:[.42,(g0+g1)/2],
       bowl: [0.14, g1],
       tunnel: [0.84, g0],
       bed: [0.56, g1],

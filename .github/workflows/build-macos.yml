@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: hashFiles('package-lock.json') != ''
+        run: npm ci
       - run: rustup update stable && rustup override set stable
       - run: node desktop/scripts/prepare.mjs
       - run: node --test desktop/tests/*.test.mjs

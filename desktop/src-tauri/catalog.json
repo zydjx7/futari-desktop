@@ -92,6 +92,39 @@
     "nourishment": 0,
     "category": "decor"
   },
+  "bunnyhoodie": {
+    "name": "兔耳连帽绒衣",
+    "price": 22,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "wear"
+  },
+  "beehat": {
+    "name": "小胖蜂针织帽",
+    "price": 16,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "wear"
+  },
+  "lacebed": {
+    "name": "蕾丝格子软窝",
+    "price": 20,
+    "nourishment": 0,
+    "category": "decor",
+    "slot": "nest"
+  },
+  "tent": {
+    "name": "户外折叠小帐篷",
+    "price": 28,
+    "nourishment": 0,
+    "category": "decor"
+  },
+  "cage": {
+    "name": "暖灯小兔笼",
+    "price": 36,
+    "nourishment": 0,
+    "category": "decor"
+  },
   "lantern": {
     "name": "蘑菇玻璃暖夜灯",
     "price": 32,

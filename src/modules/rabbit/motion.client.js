@@ -1,6 +1,7 @@
-import { GroomPaint, groomCels } from "./groom.client.js";
+import { SideWashPaint, washPose, washPoint, eyeCentre, riseDegrees } from "./groom2.client.js";
+import { GroomPaint, groomCels, groomDuration } from "./groom.client.js";
 import { PeekTorso, RegisteredRise, standingEdges } from "./pose-paint.client.js";
-export { groomDuration } from "./groom.client.js";
+export { groomDuration };
 
 const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n));
 function ease(a, b, t) {
@@ -40,6 +41,58 @@ const cycles = {
 const stills = { sploot: "sploot", loaf: "loaf", nudge: "noseLow", sniff: "noseLow" };
 const asleep = { flop: "onFlank", sploot: "sploot", loaf: "loaf" };
 
+export const digDuration=2.6, washDuration=4.50;
+export function diggingBeat(age, angle = 0) {
+  const burst=age>=.23 && age<.73 ? age-.23 : age>=1.51 && age<2.01 ? age-1.51 : -1;
+  const target = angle < 0 ? "digFar" : angle > 0 ? "digNear" : "dig";
+  const stroke=burst<0 ? 0 : [1,2,3,2][Math.floor(burst*44)%4];
+  return {burst,cel:target+stroke,crouch:ease(0,.20,age)*(1-ease(2.26,2.60,age))};
+}
+
+// Native 30 Hz reference times relative to its first paw lift at 1.10 s.
+const wipes = [
+  [1.03,1.17,1.35], [1.47,1.63,1.82], [1.94,2.10,2.28],
+  [2.34,2.50,2.70], [2.87,3.03,3.22], [3.27,3.43,3.77]
+];
+function wipeAt(age) {
+  for(const [start,peak,end] of wipes){
+    if(age<start || age>end)continue;
+    const up=age<peak;
+    const u=clamp(up?(age-start)/(peak-start):(age-peak)/(end-peak));
+    return {height:up?ease(0,1,u):1-ease(0,1,u),
+      outward:(up?1:-.45)*Math.sin(Math.PI*u)**2};
+  }
+  return {height:0,outward:0};
+}
+function flickAt(age) {
+  const t=age-.16;
+  return Math.sin(Math.PI*7.4*clamp(t,0,.50))**2*(1-ease(.46,.50,t));
+}
+function headDip(age,wipe,reach) {
+  const gather=ease(.64,.81,age);
+  const lick=Math.sin((age-.74)*Math.PI*10)*ease(.70,.79,age)*(1-ease(.95,1.03,age));
+  const deep=7*ease(2.50,2.70,age)*(1-ease(2.74,2.98,age))
+    +9*ease(3.43,3.70,age)*(1-ease(3.83,4.14,age));
+  return 16+1.8*reach+gather*(14-13*wipe+deep+2*lick);
+}
+export function washingBeat(p) {
+  const age=clamp(p.phase)*washDuration, active=1-(p.groomRelease || 0);
+  const lift=ease(0,.16,age)*(1-ease(3.77,washDuration,age))*active;
+  const gather=ease(.63,.81,age)*(1-ease(3.85,4.32,age));
+  const {height:wipe,outward}=wipeAt(age), reach=flickAt(age);
+  const dip=headDip(age,wipe,reach);
+  const lag=age-.05, prior=headDip(lag,wipeAt(lag).height,flickAt(lag));
+  return {lift,reach,farReach:flickAt(age-.015),gather,wipe,outward,
+    lick:ease(.66,.81,age)*(1-ease(.89,1.03,age)),
+    dip:dip*lift,ear:(dip-prior)*lift,
+    blink:ease(.65,.78,age)*(1-ease(3.85,4.00,age))*active};
+}
+
+function rotatePoint(x,y,cx,cy,angle) {
+  const dx=x-cx, dy=y-cy, a=angle*rad;
+  return {x:cx+Math.cos(a)*dx-Math.sin(a)*dy,y:cy+Math.sin(a)*dx+Math.cos(a)*dy};
+}
+
 // The short intervals between held contact drawings drive anatomical registration.
 export function poseCels(face, p) {
   if (p.turn?.waking) {
@@ -50,6 +103,11 @@ export function poseCels(face, p) {
   const rest = face.view === "side" ? "hopGather" : null;
   if (face.view !== (["groom", "stand", "loaf"].includes(key) ? "front" : "side")) return [rest, rest, 0];
   if (key === "groom") return groomCels(p.phase);
+  if (key === "dig") {
+    const beat=diggingBeat(p.phase*digDuration,p.digAngle);
+    return [rest,beat.cel,beat.crouch*(1-(p.groomRelease || 0))];
+  }
+  if (key==="groom2") return [rest,rest,0]; // The side rig articulates the resting cel.
   if (p.wakeProgress != null) {
     const u=p.wakeProgress;
     if (key === "flop") return u < .52 ? ["onFlank","halfRoll",ease(0,.48,u)] : ["halfRoll",rest,ease(.52,1,u)];
@@ -112,13 +170,15 @@ class Puppet {
   constructor(atlas, art, extra = null) {
     this.atlas = atlas;
     this.art = art;
-    this.extra = extra;
-    this.parts = { ...art.parts, ...extra?.parts };
+    this.extra = extra?.extension ? {
+      ...extra, frames:{...extra.frames,...extra.extension.frames}
+    } : extra;
+    this.parts = { ...art.parts, ...extra?.parts, ...extra?.extension?.parts };
     if(extra?.groom?.bridges)this.parts.wash_earMid=this.parts[extra.groom.bridges.base];
     this.solo = null;
     this.mix = null;
     this.blendScale = 1.25;
-    this.hits = readMasks({ ...art.hits, ...extra?.hits });
+    this.hits = readMasks({ ...art.hits, ...extra?.hits, ...extra?.extension?.hits });
     if (extra?.layers) Object.assign(this.hits, readMasks({standHalf:extra.layers.standHit}));
     this.probe = null;
   }
@@ -198,7 +258,7 @@ class Puppet {
     const [u, v, sw, sh] = this.parts[name];
     const tile = this.coatTile(name);
     c.drawImage(
-      tile || (this.extra?.parts[name] ? this.extra.image : this.atlas),
+      tile || (this.extra?.extension?.parts[name] ? this.extra.extensionImage : this.extra?.parts[name] ? this.extra.image : this.atlas),
       (tile ? 0 : u) + sw * u0,
       (tile ? 0 : v) + sh * v0,
       sw * (u1 - u0),
@@ -220,7 +280,10 @@ class Puppet {
     c.restore();
   }
   front(c, p, body=true) {
-    const draw = (name) => this.part(c, name, ...this.art.front[name]);
+    const draw = (name) => {
+      const [x,y,w,h]=this.art.front[name];
+      this.part(c,name,x,y,w,h);
+    };
     const joint = (x, y, angle, sx, sy, fn) => {
       c.save();
       c.translate(x, y);
@@ -237,6 +300,7 @@ class Puppet {
     c.translate(-0.8 * p.press, liftHead + 2.9 * p.press - 1.35 * p.breath);
     joint(-17.5, -76.7, p.tilt - 0.6 * p.press, 1, 1, () => {
       const flat = p.press;
+      if(this.wear!=="beehat" || this.probe) {
       joint(12, -164.7, 74 * flat + p.ear - 13 * alert + 7 * p.load, 1 - 0.27 * flat, 1 - 0.22 * flat, () =>
         draw("fRightEar")
       );
@@ -248,6 +312,7 @@ class Puppet {
         1 - 0.2 * flat,
         () => draw("fLeftEar")
       );
+      }
       joint(-18, -100, 0, 1 + 0.038 * p.chew, 1 - 0.012 * p.chew, () => draw("fHead"));
       c.save();
       c.translate(0, p.sniff * 0.58 + p.chew * 1.8);
@@ -263,9 +328,10 @@ class Puppet {
         if (c.globalAlpha > 0)
           joint(x, -131, 0, 1 + 0.15 * alert, 1 - 0.92 * lid, () => draw("f" + name + "Eye"));
         c.globalAlpha = opacity * ease(0.32, 0.84, lid);
-        if (c.globalAlpha > 0) joint(x, -130, 0, 0.79, p.washLids ? -0.87 : 0.87, () => draw("f" + name + "Lid"));
+        if (c.globalAlpha > 0) joint(x, -130, (name==="Left" ? 19 : -19)*(p.washSquint || 0), 0.79, p.washSquint ? -.42 : .87, () => draw("f" + name + "Lid"));
       }
       c.globalAlpha = opacity;
+      if(this.poseHeadJoint) this.clothing(c,{view:"front",dir:-1},p,true);
     });
     c.restore();
   }
@@ -291,8 +357,10 @@ class Puppet {
     }
     c.save();
     c.transform(1,0,-.27*look,1,-30.25*look,0);
-    this.stamp(c, "bLeft", -29 + 5 * look, -148, 43, 0.5, 0.95, -7 - p.ear * 0.75 + look * 11 - p.stride * 4);
-    this.stamp(c, "bRight", 27, -148, 43, 0.5, 0.94, 6 + p.ear + look * 16 + p.stride * 5);
+    if (this.wear!=="beehat" || this.probe) {
+      this.stamp(c, "bLeft", -29 + 5 * look, -148, 43, 0.5, 0.95, -7 - p.ear * 0.75 + look * 11 - p.stride * 4);
+      this.stamp(c, "bRight", 27, -148, 43, 0.5, 0.94, 6 + p.ear + look * 16 + p.stride * 5);
+    }
     c.restore();
     if (look > 0.001 && this.peekTorso===undefined) {
       try { this.peekTorso=new PeekTorso(this); }
@@ -347,13 +415,30 @@ class Puppet {
     return { w, h, left: -w * spec.pivot[0], top: -h * spec.pivot[1], mirror, sx, sy, lean, dx };
   }
   cel(c, key, face, p, detail = 1) {
-    if (!key) return this.neutral(c, face, p);
+    if (this.turnWear) {
+      this.turnWear=false;
+      try {
+        this.cel(c,key,face,p,detail);
+        this.clothing(c,face,p,false,key);
+      } finally { this.turnWear=true; }
+      return;
+    }
+    if (this.wear==="bunnyhoodie" && this.extra?.extensionImage) key=this.coatKey(key,face,p);
+    if (!key) return this.neutral(c,face,p);
     if(key==="wash_earMid" && !this.groomPaint)this.groomPaint=new GroomPaint(this,face,p);
     const g = this.geometry(key, face, p);
     c.save();
     c.transform(g.mirror * g.sx, 0, g.mirror * g.lean, g.sy, g.mirror * g.dx, 0);
     if (key === "hopGather") this.gather(c, g, p, detail);
-    else this.part(c, key, g.left, g.top, g.w, g.h);
+    else {
+      this.part(c,key,g.left,g.top,g.w,g.h);
+      const lids=this.extra.frames[key].lids;
+      if(lids && p.blink>0 && !this.probe){
+        c.globalAlpha*=p.blink;
+        for(const [name,x,y,w,h] of lids) c.drawImage(this.extra.extensionImage,...this.extra.extension.wear[name],
+          g.left+x*g.w,g.top+y*g.h,w*g.w,h*g.h);
+      }
+    }
     c.restore();
   }
   gather(c, g, p, detail) {
@@ -455,6 +540,19 @@ class Puppet {
     c.restore();
   }
   landmark(name, face, p, forceKey) {
+    if(!forceKey && p.action==="groom2" && face.view==="side" && this.extra?.image){
+      const hood=this.wear==="bunnyhoodie", key=hood?"coatSide":"hopGather";
+      const g=this.geometry(key,face,p), [,,w,h]=this.parts[key];
+      const marker=this.extra.frames[key][name], beat=washingBeat(p);
+      const [px,py]=name==="eye"?eyeCentre(key):[marker[0]*w,marker[1]*h];
+      const at=washPoint(px,py,washPose(hood,beat,w,h));
+      const y=g.top+at.y*g.h/h;
+      return {x:g.mirror*(g.left+at.x*g.w/w+g.lean*y),y:g.sy*y};
+    }
+    if (this.wear==="bunnyhoodie" && this.extra?.extensionImage) {
+      const [a,b,mix]=poseCels(face,p);
+      return this.marker(this.coatKey(forceKey || (mix<.5 ? a : b),face,p),face,p,name);
+    }
     if (forceKey) return this.marker(forceKey, face, p, name);
     if (!this.extra?.frames) return null;
     const [a, b, mix] = poseCels(face, p);
@@ -503,8 +601,30 @@ class Puppet {
     this.risePaint.draw(c,mix,this.probe);
     c.restore();
   }
+  washFace(c,face,p) {
+    const beat=washingBeat(p), t=beat.lift;
+    if(t===0)return this.cel(c,"hopGather",face,p);
+    const hood=this.wear==="bunnyhoodie", key=hood?"coatSide":"hopGather";
+    const g=this.geometry(key,face,p), [,,w,h]=this.parts[key];
+    const cache=this.washPaints??=new Map();
+    if(!cache.has(key))cache.set(key,new SideWashPaint(this,key));
+    const paint=cache.get(key);
+    c.save();
+    c.transform(g.mirror,0,g.mirror*g.lean,g.sy,0,0);
+    c.translate(g.left,g.top); c.scale(g.w/w,g.h/h);
+    paint.register(beat);
+    for(const layer of ["far","body","near"])paint.draw(c,layer,this.probe);
+    c.restore();
+  }
   paint(c, face, p) {
     if (!this.extra?.frames) return this.neutral(c, face, p);
+    if(p.action==="groom2" && face.view==="side" && this.extra.image)return this.washFace(c,face,p);
+    if (this.wear==="bunnyhoodie" && this.extra.extensionImage) {
+      const [a,b,mix]=poseCels(face,p);
+      const start=this.coatKey(a,face,p), end=this.coatKey(b,face,p);
+      if(start===end || mix===0 || mix===1) return this.cel(c,mix===1 ? end : start,face,p);
+      return this.registered(c,start,face,end,face,mix,p);
+    }
     if(p.action!=="groom" && this.groomPaint)this.groomPaint=null;
     if(p.action==="stand" && !this.probe && p.phase<.045 && this.extra.layers){
       // Spread one-off preparation across the planted anticipation. The first
@@ -647,11 +767,121 @@ class Puppet {
     c.restore();
     return hit;
   }
+  coatKey(key,face,p) {
+    if (key?.startsWith("coat")) return key;
+    if(key==="wash3_cheekUp" && p.phase*groomDuration>=1.73 && p.phase*groomDuration<=3.55){
+      const t=(p.phase*groomDuration-1.73)*2/1.82%1;
+      const idx=Math.round((.5-.5*Math.cos(2*Math.PI*t))*5);
+      return idx===0 ? "coatwipe3" : idx===5 ? "coatwipe4" : "coatwipe34_"+idx;
+    }
+    if (key?.startsWith("wipe") || key?.startsWith("dig")) return "coat"+key;
+    if (!key && face.view==="back") return p.peek>.64 ? "coatPeek" : p.peek>.18 ? "coatPeekMid" : "coatBack";
+    const poses={hopGather:"Side",noseLow:"Loaf",hopLoad:"Load",hopAir:"Air",hopLand:"Land",
+      loaf:"Loaf",sploot:"Sploot",onFlank:"Flank",halfRoll:"Roll",stand:"Stand",standHalf:"Half",
+      stretchLow:"Sploot",stretchYawn:"Sploot",wash1_lift:"Half",wash2_paws:"Lick",
+      wash3_cheekUp:"wipe3",wash4_cheekDown:"Rub",wash5_earReach:"Ear",wash6_earStroke:"Rub",wash_earMid:"Ear"};
+    return "coat"+(poses[key] || (face.view==="side" ? "Side" : "Front"));
+  }
+  clothing(c,face,p,neutralHead=false,forceKey) {
+    if (this.wear!=="beehat" || !this.extra?.extensionImage || this.probe || (this.poseHeadJoint && !neutralHead)) return;
+    const side=face.view==="side" || p.action==="loaf" || forceKey==="loaf", back=face.view==="back";
+    const view=back ? 2 : side ? 1 : 0;
+    const head=this.landmark("head",face,p,forceKey) || {x:back ? 18*p.peek : -20,y:back ? -138 : -123};
+    const low=["dig","loaf","sploot","flop","stretch","sniff","nudge"].includes(p.action);
+    const scale=p.action==="stand" ? .88 : 1;
+    c.save();
+    c.translate(head.x,head.y);
+    c.scale(face.view==="side" && face.dir===1 ? -scale : scale,scale);
+    if(p.action==="flop" && p.phase>.16)c.rotate(-1.38);
+    if(!neutralHead && !side && !back)c.rotate((p.tilt||0)*rad);
+    const beat=p.action==="groom2" && side && !forceKey ? washingBeat(p) : null;
+    const washTilt=beat ? (riseDegrees*beat.lift-beat.dip)*rad : 0;
+    if(washTilt)c.rotate(washTilt);
+    if(side)c.translate(14,1);
+    const w=back ? 118 : side ? 102 : 119;
+    const h=side?62:73, y=-(back ? 88 : side ? (low?67:78) : 102);
+    const [u,v,sw,sh]=this.extra.extension.wear["hat"+view];
+    const cut=Math.floor(sh*.43), hinge=y+h*cut/sh;
+    // The brim stays planted. Shear only the yarn stem and pom above it.
+    c.save();
+    const sway=.046*p.breath+.14*p.height+.002*p.tilt;
+    c.transform(1,0,sway,1,-sway*hinge,0);
+    c.drawImage(this.extra.extensionImage,u,v,sw,cut,-w*.5,y,w,hinge-y);
+    c.restore();
+    c.drawImage(this.extra.extensionImage,u,v+cut,sw,sh-cut,-w*.5,hinge,w,y+h-hinge);
+    // The lower half of each ear is inside the cap. Clip the exposed
+    // portion to the curved lip of its own opening in cap coordinates.
+    const earAt=(name,cx,cy,width,angle)=>{
+      c.save();
+      c.translate(cx,cy);
+      c.beginPath();c.moveTo(-95,-115);c.lineTo(115,-115);c.lineTo(115,-7);
+      c.lineTo(width*.28,-3);c.quadraticCurveTo(0,6,-width*.30,-2);
+      c.lineTo(-95,-6);c.closePath();c.clip();
+      this.stamp(c,name,0,4,width,.5,.91,angle);
+      c.restore();
+    };
+    if(neutralHead || back){
+      const left=back ? "bLeft" : "fLeftEar", right=back ? "bRight" : "fRightEar";
+      earAt(left,-w*.28,y+h*.49,back?33:32,-8-(p.ear||0)*.45);
+      earAt(right,w*.27,y+h*.50,back?32:31,8+(p.ear||0)*.50);
+    } else {
+      // Side-view paintings already contain the laid-back ears. Expose their
+      // actual fur through the near socket, in the very same pose transform.
+      c.save();
+      c.beginPath();
+      if(side){
+        c.moveTo(-w*.16,y+h*.44);c.quadraticCurveTo(-w*.04,y+h*.60,w*.08,y+h*.48);
+        c.lineTo(w*.77,y+h*.03);c.lineTo(w*.8,y-h*.6);c.lineTo(-w*.12,y-h*.6);c.closePath();
+      } else {
+        for(const offset of [-.28,.27]){
+          const x=w*offset, lip=y+h*.50;
+          c.moveTo(x-w*.13,lip-6);c.quadraticCurveTo(x,lip+6,x+w*.13,lip-5);
+          c.lineTo(x+w*.24,y-h*.40);c.lineTo(x-w*.24,y-h*.40);c.closePath();
+        }
+      }
+      c.clip();
+      if(side)c.translate(-14,-1);
+      if(washTilt)c.rotate(-washTilt);
+      if(p.action==="flop" && p.phase>.16)c.rotate(1.38);
+      if(!side)c.rotate(-(p.tilt||0)*rad);
+      c.scale(face.view==="side" && face.dir===1 ? -1/scale : 1/scale,1/scale);
+      c.translate(-head.x,-head.y);
+      if(forceKey)this.cel(c,forceKey,face,p);else this.paint(c,face,p);
+      c.restore();
+    }
+    // The bent antenna passes in front of the far ear.
+    const tip=Math.floor(sh*.29);
+    c.save();c.transform(1,0,sway,1,-sway*hinge,0);
+    c.drawImage(this.extra.extensionImage,u,v,sw,tip,-w*.5,y,w,h*tip/sh);
+    c.restore();
+    c.restore();
+  }
   draw(c, x, ground, size, face, p, turn) {
     c.save();
     this.place(c, x, ground, size, p);
-    if (turn) this.paintTurn(c, turn, p);
-    else this.paint(c, face, p);
+    const facing = face;
+    const neutralFront = this.wear && !turn && !["groom","groom2","stand"].includes(p.action) && facing.view==="front" && poseCels(facing,p).every((v,i)=>i===2 || !v);
+    this.poseHeadJoint = neutralFront;
+    if (turn) {
+      this.turnWear = Boolean(this.wear==="beehat" && this.extra?.extensionImage);
+      try { this.paintTurn(c,turn,p); } finally { this.turnWear=false; }
+    } else {
+      this.paint(c,face,p);
+      this.clothing(c,facing,p);
+    }
+    this.poseHeadJoint = false;
+    const burst=p.action==="dig" ? diggingBeat(p.phase*digDuration,p.digAngle).burst : -1;
+    if (burst>=0 && !p.groomRelease) {
+      c.scale(-face.dir,1);
+      for(let i=0;i<3;i++){
+        const t=(burst*7+i/3)%1;
+        c.globalAlpha=.38*(1-t);
+        c.strokeStyle=this.snow?"#fffaf1":"#d3b694"; c.lineWidth=1.5; c.lineCap="round";
+        const offset=5*Math.sin((p.digAngle || 0)*rad)/Math.sin(7.5*rad);
+        const dx=-86+offset+42*t, dy=1+.42*offset-12*Math.sin(t*Math.PI);
+        c.beginPath();c.moveTo(dx,dy);c.quadraticCurveTo(dx+3,dy-2,dx+6,dy-1.5);c.stroke();
+      }
+    }
     c.restore();
   }
 }

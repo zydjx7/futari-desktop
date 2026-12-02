@@ -258,7 +258,7 @@ function seatedBody(out,from,to,t,step,grids,soles,shoulder){
   }
 }
 function jawAt(path,fraction){
-  const x=path[0][0]+(path.at(-1)[0]-path[0][0])*fraction;
+  const x=path[0][0]+(path[path.length-1][0]-path[0][0])*fraction;
   let j=1;while(j<path.length-1 && path[j][0]<x)j++;
   const [a,b]=path[j-1],[c,d]=path[j];
   return b+(d-b)*(x-a)/(c-a);
@@ -277,7 +277,7 @@ function registeredPencil(pixels,book,from,to,t){
   };
   for(let side=0;side<2;side++){
     const a=src[side],b=dst[side];
-    const l=Math.ceil(a[0][0]*(1-t)+b[0][0]*t),r=Math.floor(a.at(-1)[0]*(1-t)+b.at(-1)[0]*t);
+    const l=Math.ceil(a[0][0]*(1-t)+b[0][0]*t),r=Math.floor(a[a.length-1][0]*(1-t)+b[b.length-1][0]*t);
     const expected=new Float32Array(r-l+1),center=expected.slice(),valid=new Uint8Array(expected.length);
     for(let x=l;x<=r;x++){const u=(x-l)/(r-l);expected[x-l]=(1-t)*jawAt(a,u)+t*jawAt(b,u);}
     // Seated and raised jaws are at quite different heights near the handoff.

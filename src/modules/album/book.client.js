@@ -1,7 +1,7 @@
 import catalog from "./catalog.js";
 import { api, attachImage, make, control, dayOf, photoNote, printPaper, downloadPrint, titleInput } from "./paper.js";
 
-export function mountAlbum(root, { signal, close, observe, rabbitName = root.dataset.rabbitName || "" } = {}) {
+export function mountAlbum(root, { signal, close, observe, moments = Object.keys(catalog.moments), rabbitName = root.dataset.rabbitName || "" } = {}) {
   let page = "photos",
     filter = "",
     photos = [],
@@ -72,7 +72,8 @@ export function mountAlbum(root, { signal, close, observe, rabbitName = root.dat
     wall.setAttribute("aria-pressed", String(page === "wall"));
     if (page === "wall") {
       const grid = make("div", undefined, "moment-wall");
-      for (const [id, name] of Object.entries(catalog.moments)) {
+      for (const id of moments) {
+        const name = catalog.moments[id];
         const cell = make("article", undefined, "moment-cell");
         cell.append(make("h4", name));
         if (covers[id]) {

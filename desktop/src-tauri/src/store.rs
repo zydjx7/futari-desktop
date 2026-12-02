@@ -523,7 +523,7 @@ mod tests {
         let mut s = Store::open(dir.path(), 0).unwrap();
         let mut old = serde_json::to_value(&s.disk).unwrap();
         old["rabbit"]["stock"] =
-            serde_json::json!({"hay":2,"bed":1,"ball":1,"toastbed":1,"knitbed":1});
+            serde_json::json!({"hay":2,"bed":1,"ball":1,"toastbed":1,"knitbed":1,"lacebed":1,"bunnyhoodie":1,"beehat":1});
         old["rabbit"]["placed"] = serde_json::json!(["ball", "bed"]);
         drop(s);
         std::fs::write(
@@ -535,7 +535,11 @@ mod tests {
         for (id, on) in [
             ("toastbed", None),
             ("knitbed", Some(true)),
-            ("knitbed", Some(false)),
+            ("lacebed", Some(true)),
+            ("lacebed", Some(false)),
+            ("bunnyhoodie", Some(true)),
+            ("beehat", Some(true)),
+            ("beehat", Some(false)),
         ] {
             s.act(
                 &Action {

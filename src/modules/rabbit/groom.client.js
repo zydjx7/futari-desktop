@@ -23,7 +23,7 @@ const beats = [
   [unfoldReach, reach], [unfoldMid, earMid], [unfoldChest, down],
   [5.30, lift], [5.48, lift], [5.87, null], [5.89, null],
 ];
-export const groomDuration = beats.at(-1)[0];
+export const groomDuration = beats[beats.length-1][0];
 // A call during a fold starts at the same joint angle on the return stroke.
 function releasedAge(age,release){
   if(!release)return age;
