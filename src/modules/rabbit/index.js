@@ -151,7 +151,11 @@ export async function rabbitApi(ctx, action) {
     const raw = form.get("placed") ?? "1";
     if (!["0","1","true","false"].includes(raw)) throw new InputError("摆放状态无效");
     const on = raw === "1" || raw === "true", slot = shop[item].slot;
-    const peers = on && slot ? Object.keys(shop).filter(k => shop[k].slot === slot) : [item];
+    const peers = on && slot ? Object.keys(shop).filter(k => {
+      const other = shop[k].slot;
+      return other === slot || (slot === "body" && ["head", "neck"].includes(other))
+        || (other === "body" && ["head", "neck"].includes(slot));
+    }) : [item];
     const changed = await ctx.db.prepare(
       "UPDATE rabbit_inventory SET placed=CASE WHEN item=? THEN ? ELSE 0 END WHERE item IN (" +
       peers.map(() => "?").join(",") + ") AND EXISTS (SELECT 1 FROM rabbit_inventory WHERE item=? AND quantity>0)"

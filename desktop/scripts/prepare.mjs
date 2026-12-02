@@ -18,6 +18,7 @@ for (const [source, target] of [
   ["movement", "movement"],
   ["art/layout", "layout"],
   ["art/action-layout", "action-layout"],
+  ["art/accessories-layout", "art/accessories-layout.client"],
   ["stationery", "stationery"],
   ["props", "props"],
   ["packs", "packs"],
@@ -58,7 +59,7 @@ const albumCss = (
   await readFile(path.join(album, "album.css"), "utf8")
 ).replaceAll("/app/album/paper.webp", "../art/paper.webp");
 await writeFile(path.join(ui, "vendor/album.css"), albumCss);
-for (const name of ["caramel", "actions", "wardrobe-actions", "goods", "stationery", "paper", "photography"])
+for (const name of ["caramel", "actions", "wardrobe-actions", "accessories", "goods", "stationery", "paper", "photography"])
   await copyFile(
     path.join(rabbit, "art", name + ".webp"),
     path.join(ui, "art", name + ".webp"),

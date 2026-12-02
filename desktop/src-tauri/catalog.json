@@ -97,14 +97,14 @@
     "price": 22,
     "nourishment": 0,
     "category": "wearable",
-    "slot": "wear"
+    "slot": "body"
   },
   "beehat": {
     "name": "小胖蜂针织帽",
     "price": 16,
     "nourishment": 0,
     "category": "wearable",
-    "slot": "wear"
+    "slot": "head"
   },
   "lacebed": {
     "name": "蕾丝格子软窝",
@@ -131,5 +131,77 @@
     "nourishment": 0,
     "category": "decor",
     "slot": "lamp"
+  },
+  "xmastree": {
+    "name": "暖灯圣诞树",
+    "price": 34,
+    "nourishment": 0,
+    "category": "decor"
+  },
+  "giftbox": {
+    "name": "圣诞礼盒堆",
+    "price": 20,
+    "nourishment": 0,
+    "category": "decor"
+  },
+  "rockinghorse": {
+    "name": "复古小摇木马",
+    "price": 26,
+    "nourishment": 0,
+    "category": "decor"
+  },
+  "openbook": {
+    "name": "摊开的绘本小书",
+    "price": 18,
+    "nourishment": 0,
+    "category": "decor"
+  },
+  "gingerbread": {
+    "name": "圣诞姜饼人饼干",
+    "price": 7,
+    "nourishment": 24,
+    "category": "snack"
+  },
+  "collar": {
+    "name": "朋克铆钉颈饰",
+    "price": 18,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "neck"
+  },
+  "scarf": {
+    "name": "红白格纹围巾",
+    "price": 16,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "neck"
+  },
+  "headapple": {
+    "name": "头顶小红苹果",
+    "price": 12,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
+  },
+  "kiwitag": {
+    "name": "黄金奇异果贴纸",
+    "price": 10,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
+  },
+  "glasses": {
+    "name": "酒红框大眼镜",
+    "price": 18,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "face"
+  },
+  "clover": {
+    "name": "幸运四叶草",
+    "price": 12,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
   }
 }

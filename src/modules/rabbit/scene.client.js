@@ -4,7 +4,7 @@ import { Puppet, clamp, foreContact, poseCels } from "./motion.js";
 import { RabbitLife } from "./movement.js";
 import { createPaper, packs } from "./packs.js";
 import { bowl, tunnelBack, tunnelFront, tunnelPlacement, nightLight } from "./props.js";
-import { paintIcon, isWearable, shelterTrip, shelterPlacement, drawTentRim, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals, paintWillow, willowShape, willowRestAngle } from "./stationery.js";
+import { paintIcon, isWearable, placementVisits, furnishingTrip, shelterTrip, shelterPlacement, drawTentRim, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals, paintWillow, willowShape, willowRestAngle } from "./stationery.js";
 import { daylight, lightWash, nightFigure, nightPrint } from "./light.js";
 
 async function texture(name, signal) {
@@ -77,11 +77,11 @@ function heart(c, x, y, s, p) {
   c.restore();
 }
 export async function createScene(canvas, signal, onPick, onFrame) {
-  const [atlas, icons, paper, actions, extensionImage] = await Promise.all(
-    ["caramel", "stationery", "paper", "actions", "wardrobe-actions"].map((name) => texture(name, signal))
+  const [atlas, icons, paper, actions, extensionImage, accessoriesImage] = await Promise.all(
+    ["caramel", "stationery", "paper", "actions", "wardrobe-actions", "accessories"].map((name) => texture(name, signal))
   );
   signal.throwIfAborted();
-  const puppet = new Puppet(atlas, art, { ...actionArt, image: actions, extensionImage }),
+  const puppet = new Puppet(atlas, art, { ...actionArt, image: actions, extensionImage, accessoriesImage }),
     ctx = canvas.getContext("2d");
   const swatch = document.createElement("canvas");
   swatch.width = paper.width;
@@ -153,7 +153,6 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       const name = anchor === "bed" ? (decoration.placed.find(id=>["toastbed","knitbed","lacebed"].includes(id)) || "bed")
         : anchor === "lamp" && decoration.placed.includes("lantern") ? "lantern" : anchor;
       if (name !== "lamp" && !decoration.placed.includes(name)) continue;
-      if (name === "lantern" && decoration.light === "day") continue;
       if (name === "lamp" && decoration.light !== "night") continue;
       // The inked opening is 258 units high on the original 474-unit-wide drawing.
       const approachY = z + 0.04;
@@ -173,7 +172,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       if (name === "ball" && w) ballX = clamp(ballX ?? x, ...ballRange(width, z));
       things.push({
         name,
-        z: ["tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
+        z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
         x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
         y: bottom - height,
         w: width,
@@ -189,7 +188,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
         w,
         h,
         decoration.light,
-        things.find((o) => o.name === "lamp" || o.name === "lantern"),
+        things.find(o => o.name === "xmastree") ?? things.find((o) => o.name === "lamp" || o.name === "lantern"),
         pack.id === "snow"
       );
       paperGlow = ctx.createRadialGradient(w * 0.51, h * 0.72, 0, w * 0.51, h * 0.72, Math.max(w, h) * 0.58);
@@ -219,6 +218,15 @@ export async function createScene(canvas, signal, onPick, onFrame) {
     }
     return { key: "go", x, y, after: { key: "nudge", dir } };
   }
+  const visits = placementVisits();
+  function approach(obj, task) {
+    return furnishingTrip(obj, task, life, pack, w, h, puppet);
+  }
+  function visitNewFurnishing() {
+    if (life.held || life.trip || life.pending || occupied() || ["chin","binky","turn"].includes(life.state.kind)) return;
+    const obj = visits.take(things);
+    if (obj) life.issue(approach(obj,"chin"));
+  }
   life.habitat = (routes = true) => {
     const bed = things.find((o) => ["bed","toastbed","knitbed","lacebed"].includes(o.name));
     const mat = things.find(o => o.name === "mat");
@@ -228,6 +236,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
     const [bx, by] = pack.props.bowl;
     return {
       desktop: false, satiety: decoration.satiety ?? 70,
+      book: routes && approach(things.find(o => o.name === "openbook"),"read"),
       shelter: routes && shelterTrip(things, life.autoIndex, w, h),
       mat: mat && { key: "go", x: (mat.x + mat.w / 2) / w, y: (mat.y + mat.h * .72) / h },
       quietSpot: quiet && { key: "go", x: (quiet.x + quiet.w * .94) / w, y: quiet.base / h - .012 },
@@ -406,7 +415,8 @@ export async function createScene(canvas, signal, onPick, onFrame) {
         hoverAt = life.clock;
         act("stand");
       }
-      life.update(Math.min((now - last) / 1000, 0.07));
+      visitNewFurnishing();
+    life.update(Math.min((now - last) / 1000, 0.07));
       last = now;
       draw();
     }
@@ -589,6 +599,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
         }
       }
     }
+    if (action === "binky" && p.height > .04 && head) return "binky";
     if (action === "hop" && p.height > 0.043) return face.view === "side" ? "leap" : "hop";
     if (!p.turn && face.view === "back" && visible(0.01, 0.2)) return "back";
     return action === "listen" && head ? "listen" : "quiet";
@@ -603,7 +614,9 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       const visit=furnishingVisits.get(key) || 0;
       furnishingVisits.set(key,visit+1);
       const shelter = shelterTrip([obj],visit,w,h);
-      if (shelter) life.issue(shelter);
+      if (["xmastree","giftbox","rockinghorse","openbook"].includes(key)) {
+        life.issue(approach(obj,furnitureTask(key,visit)));
+      } else if (shelter) life.issue(shelter);
       else {
         const y = key==="lacebed" ? (obj.y+obj.h*.72)/h : obj.base/h-.012;
         life.go((obj.x+obj.w*(key==="teaset" ? .94 : .5))/w,y,furnitureTask(key,visit));
@@ -792,6 +805,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       pack.dispose?.();
       atlas.removeAttribute("src");
       actions.removeAttribute("src");
+      accessoriesImage.removeAttribute("src");
       extensionImage.removeAttribute("src");
       icons.removeAttribute("src");
       canvas.width = canvas.height = 1;
@@ -873,7 +887,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
           chew: "nibble",
           sniff: "sniff",
           stand: "stand",
-          groom: "groom", dig: "dig", groom2: "groom2",
+          binky: "binky", groom: "groom", dig: "dig", groom2: "groom2",
           loaf: "loaf",
           sploot: "sploot",
           stretch: "stretch",
@@ -916,10 +930,13 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       }
     },
     decorate(placed, mode, ownsBed = placed.includes("bed"), satiety = 70, shop) {
-      puppet.wear = placed.find(id => shop ? shop[id]?.category === "wearable" : isWearable(id));
+      visits.update(placed);
+      puppet.dress(placed);
       decoration = { placed, light: daylight(mode), ownsBed, satiety };
       layout();
+      visitNewFurnishing();
       draw();
+      wake();
     },
     drag(on) {
       dragging = on;

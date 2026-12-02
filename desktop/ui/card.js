@@ -278,6 +278,8 @@ function paint() {
         ["gesture", "洗脸理毛", "groom"],
         ["gesture", "甩手洗大脸", "groom2"],
         ["gesture", "疯狂刨地", "dig"],
+        ["gesture", "开心扭身跳", "binky"],
+        ["gesture", "蹭下巴", "chin"],
         ["gesture", "歪头", "tilt"],
         ["gesture", "嗅探", "sniff"],
         ["gesture", "侧耳听", "listen"],
@@ -630,7 +632,7 @@ async function command(e) {
       await refresh();
       return;
     } else if (a === "gesture") {
-      if (!view.albumMoments && extraPose(it)) {
+      if (extraPose(it) && !view.albumMoments?.includes(it === "chin" ? "binky" : it)) {
         if (view.settings.mode === "hidden") throw Error("小兔现在处于隐身状态，先切回桌面或陪工模式吧");
         sendLegacyGesture(it);
       } else await opt("gesture", it);

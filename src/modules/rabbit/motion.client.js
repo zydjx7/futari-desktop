@@ -1,3 +1,4 @@
+import accessoryRects, { cheeks, fittings, hoodGlasses, underCheekOffset } from "./art/accessories-layout.client.js";
 import { SideWashPaint, washPose, washPoint, eyeCentre, riseDegrees } from "./groom2.client.js";
 import { GroomPaint, groomCels, groomDuration } from "./groom.client.js";
 import { PeekTorso, RegisteredRise, standingEdges } from "./pose-paint.client.js";
@@ -25,6 +26,8 @@ const cycles = {
     [0.66, "hopLand"],
     [0.85, "hopGather"]
   ],
+  binky: [[0,"hopGather"],[.125,"hopLoad"],[.16,"hopLoad"],[.32,"hopAir"],
+    [.62,"hopAir"],[.77,"hopLand"],[.84,"hopLoad"],[.94,"hopGather"]],
   flop: [
     [0, "halfRoll"],
     [0.105, "halfRoll"],
@@ -102,6 +105,7 @@ export function poseCels(face, p) {
   const key = p.action;
   const rest = face.view === "side" ? "hopGather" : null;
   if (face.view !== (["groom", "stand", "loaf"].includes(key) ? "front" : "side")) return [rest, rest, 0];
+  if (key === "chin") return [rest,"noseLow",p.noseDown];
   if (key === "groom") return groomCels(p.phase);
   if (key === "dig") {
     const beat=diggingBeat(p.phase*digDuration,p.digAngle);
@@ -137,13 +141,13 @@ export function poseCels(face, p) {
       const [start, prev] = seq[i - 1],
         [end, next] = seq[i];
       const center = (start + end) / 2;
-      const half = key === "hop" ? (end - start) / 2 : Math.min((end - start) / 2, 0.018);
+      const half = ["hop","binky"].includes(key) ? (end - start) / 2 : Math.min((end - start) / 2, 0.018);
       a = prev;
       b = next;
       mix = a === b ? 0 : ease(center - half, center + half, p.phase);
     }
   }
-  if (key !== "hop") {
+  if (key !== "hop" && key !== "binky") {
     const envelope = ease(0.1, 0.86, p.weight);
     if (envelope < 1) return [p.carry > 0 ? asleep[p.fromRest] : rest, mix < 0.5 ? a : b, envelope];
   }
@@ -162,6 +166,17 @@ function maskAt(mask, u, v) {
   const [w, h, bits] = mask,
     i = Math.floor(v * h) * w + Math.floor(u * w);
   return Boolean(bits[i >> 3] & (128 >> i % 8));
+}
+
+function cheekPath(points) {
+  const path=new Path2D(), last=points[points.length-1], first=points[0];
+  path.moveTo((last[0]+first[0])/2,(last[1]+first[1])/2);
+  for (let i=0;i<points.length;i++) {
+    const [x,y]=points[i], next=points[(i+1)%points.length];
+    path.quadraticCurveTo(x,y,(x+next[0])/2,(y+next[1])/2);
+  }
+  path.closePath();
+  return path;
 }
 
 // A common coordinate system puts the contact point of every rig at (0, 0).
@@ -313,6 +328,7 @@ class Puppet {
         () => draw("fLeftEar")
       );
       }
+      if (this.poseHeadJoint || p.dressedPortrait) this.drawAccessories(c,{view:"front",dir:-1},p,null,"neck");
       joint(-18, -100, 0, 1 + 0.038 * p.chew, 1 - 0.012 * p.chew, () => draw("fHead"));
       c.save();
       c.translate(0, p.sniff * 0.58 + p.chew * 1.8);
@@ -331,7 +347,8 @@ class Puppet {
         if (c.globalAlpha > 0) joint(x, -130, (name==="Left" ? 19 : -19)*(p.washSquint || 0), 0.79, p.washSquint ? -.42 : .87, () => draw("f" + name + "Lid"));
       }
       c.globalAlpha = opacity;
-      if(this.poseHeadJoint) this.clothing(c,{view:"front",dir:-1},p,true);
+      if (p.dressedPortrait) this.drawAccessories(c,{view:"front",dir:-1},p,null,"head");
+      else if(this.poseHeadJoint) this.clothing(c,{view:"front",dir:-1},p,true);
     });
     c.restore();
   }
@@ -405,22 +422,24 @@ class Puppet {
       return { w, h, left: -w * spec.pivot[0], top: -h * spec.pivot[1], mirror: 1, sx: 1, sy: 1, lean: 0, dx: 0 };
     // A small forward lean about the planted back foot brings the drawn nose to the ball.
     // Shearing the whole inked silhouette leaves its toes on the ground.
-    const nose = key === "noseLow";
+    const nose = key === "noseLow" || (p.action === "chin" && key === "coatLoaf");
     const sx = nose ? 1 + 0.053 * p.push + 0.0022 * p.sniff : 1;
     const sy = 1 + (key === "onFlank" || key === "sploot" ? 0.009 : 0.006) * p.breath;
     const pin = key === "hopLand" ? (p.brace || 0) * p.planted : 0;
     const earSway = !nose && !key.startsWith("hop") ? p.ear * 0.0015 : 0;
-    const lean = earSway + (key === "stand" ? p.tilt * 0.004 : 0) + pin / h;
+    const lean = (p.action === "chin" && nose ? .19*p.push : 0) + earSway + (key === "stand" ? p.tilt * 0.004 : 0) + pin / h;
     const dx = pin + (1 - sx) * w * 0.33;
     return { w, h, left: -w * spec.pivot[0], top: -h * spec.pivot[1], mirror, sx, sy, lean, dx };
   }
   cel(c, key, face, p, detail = 1) {
     if (this.turnWear) {
       this.turnWear=false;
+      const previousJoint=this.poseHeadJoint;
+      this.poseHeadJoint=!key && face.view==="front" && this.wear!=="bunnyhoodie";
       try {
         this.cel(c,key,face,p,detail);
-        this.clothing(c,face,p,false,key);
-      } finally { this.turnWear=true; }
+        if (!this.poseHeadJoint) this.clothing(c,face,p,false,key);
+      } finally { this.turnWear=true; this.poseHeadJoint=previousJoint; }
       return;
     }
     if (this.wear==="bunnyhoodie" && this.extra?.extensionImage) key=this.coatKey(key,face,p);
@@ -431,7 +450,9 @@ class Puppet {
     c.transform(g.mirror * g.sx, 0, g.mirror * g.lean, g.sy, g.mirror * g.dx, 0);
     if (key === "hopGather") this.gather(c, g, p, detail);
     else {
-      this.part(c,key,g.left,g.top,g.w,g.h);
+      if (p.twist && (key === "hopAir" || key === "coatAir")) {
+        this.airborne(c,key,g,p.twist);
+      } else this.part(c,key,g.left,g.top,g.w,g.h);
       const lids=this.extra.frames[key].lids;
       if(lids && p.blink>0 && !this.probe){
         c.globalAlpha*=p.blink;
@@ -440,6 +461,47 @@ class Puppet {
       }
     }
     c.restore();
+  }
+  airborne(c,key,g,twist) {
+    // Bend the ears first, then shear the rump. Join both passes at integer
+    // source pixels before the camera scales the cel; no seams cross the fur.
+    const [sx,sy,w,h] = this.parts[key];
+    const ear = Math.round(.24*h), hip = Math.round(.55*w);
+    const shear = .30*twist, slope = -.31*twist, width = 1-.14*Math.abs(twist);
+    const pad = Math.ceil(.25*Math.max(w,h));
+    if (this.probe) {
+      const point = new DOMPoint(this.probe.x,this.probe.y).matrixTransform(c.getTransform().inverse());
+      let u=(point.x-g.left)*w/g.w, v=(point.y-g.top)*h/g.h;
+      if (u>hip) { u=hip+(u-hip)/width; v-=slope*(u-hip); }
+      if (v<ear) u-=shear*(v-ear);
+      this.probe.hit ||= maskAt(this.hits[key],u/w,v/h);
+      return;
+    }
+    const layers = this.airLayers ??= new Map();
+    if (!layers.has(key)) {
+      const surface = () => {
+        const tile = document.createElement("canvas");
+        tile.width = w+2*pad; tile.height = h+2*pad;
+        return tile.getContext("2d");
+      };
+      layers.set(key,[surface(),surface()]);
+    }
+    const [ears,body] = layers.get(key);
+    const img = this.extra.extension?.parts[key] ? this.extra.extensionImage : this.extra.image;
+    for (const layer of [ears,body]) {
+      layer.setTransform(1,0,0,1,0,0);
+      layer.clearRect(0,0,layer.canvas.width,layer.canvas.height);
+    }
+    ears.setTransform(1,0,shear,1,pad-shear*ear,pad);
+    ears.drawImage(img,sx,sy,w,ear,0,0,w,ear);
+    ears.setTransform(1,0,0,1,pad,pad);
+    ears.drawImage(img,sx,sy+ear,w,h-ear,0,ear,w,h-ear);
+    const seam=hip+pad, height=ears.canvas.height, rest=ears.canvas.width-seam;
+    body.drawImage(ears.canvas,0,0,seam,height,0,0,seam,height);
+    body.setTransform(width,slope,0,1,seam*(1-width),-seam*slope);
+    body.drawImage(ears.canvas,seam,0,rest,height,seam,0,rest,height);
+    c.drawImage(body.canvas,g.left-pad*g.w/w,g.top-pad*g.h/h,
+      body.canvas.width*g.w/w,body.canvas.height*g.h/h);
   }
   gather(c, g, p, detail) {
     const key = "hopGather";
@@ -613,7 +675,14 @@ class Puppet {
     c.transform(g.mirror,0,g.mirror*g.lean,g.sy,0,0);
     c.translate(g.left,g.top); c.scale(g.w/w,g.h/h);
     paint.register(beat);
-    for(const layer of ["far","body","near"])paint.draw(c,layer,this.probe);
+    paint.draw(c,"far",this.probe);
+    paint.draw(c,"body",this.probe);
+    c.restore();
+    this.drawAccessories(c,face,p,key);
+    c.save();
+    c.transform(g.mirror,0,g.mirror*g.lean,g.sy,0,0);
+    c.translate(g.left,g.top); c.scale(g.w/w,g.h/h);
+    paint.draw(c,"near",this.probe);
     c.restore();
   }
   paint(c, face, p) {
@@ -625,7 +694,7 @@ class Puppet {
       if(start===end || mix===0 || mix===1) return this.cel(c,mix===1 ? end : start,face,p);
       return this.registered(c,start,face,end,face,mix,p);
     }
-    if(p.action!=="groom" && this.groomPaint)this.groomPaint=null;
+    if(p.action!=="groom") {this.groomPaint=null; this.groomHitPaint=null;}
     if(p.action==="stand" && !this.probe && p.phase<.045 && this.extra.layers){
       // Spread one-off preparation across the planted anticipation. The first
       // travelling frame no longer pays for decoding both registrations.
@@ -650,7 +719,12 @@ class Puppet {
     }
     if (p.wakeProgress != null && a!==b && mix>0 && mix<1) return this.rising(c,face,p,a,b,mix);
     if (p.action === "groom" && face.view === "front" && this.extra.groom) {
-      this.groomPaint ??= new GroomPaint(this, face, p);
+      const dressed=this.accessories?.length && this.extra.accessoriesImage && this.extra.groom.bridges?.headTravel;
+      if (dressed && this.probe) {
+        this.groomHitPaint ??= new GroomPaint(this,face,p);
+        return this.groomHitPaint.play(c,p.phase,p.groomRelease || 0);
+      }
+      this.groomPaint ??= dressed ? new DressedGroomPaint(this,face,p) : new GroomPaint(this,face,p);
       return this.groomPaint.play(c,p.phase,p.groomRelease || 0);
     }
     if (a === b || mix === 0 || mix === 1) return this.cel(c, mix === 1 ? b : a, face, p);
@@ -782,7 +856,142 @@ class Puppet {
       wash3_cheekUp:"wipe3",wash4_cheekDown:"Rub",wash5_earReach:"Ear",wash6_earStroke:"Rub",wash_earMid:"Ear"};
     return "coat"+(poses[key] || (face.view==="side" ? "Side" : "Front"));
   }
+  dress(placed) {
+    this.wear = placed.find(id => id === "bunnyhoodie" || id === "beehat");
+    const items = placed.filter(id => Object.hasOwn(accessoryRects,id));
+    if (this.groomPaint && String(items)!==String(this.accessories)) this.groomPaint=null;
+    this.accessories = items;
+  }
+  drawAccessories(c, face, p, forceKey, layer="all") {
+    if (!this.accessories?.length || !this.extra?.accessoriesImage || this.probe) return;
+    const [a,b,mix] = poseCels(face,p);
+    let from = a, to = b;
+    if (this.wear === "bunnyhoodie") {
+      from = this.coatKey(a,face,p);
+      to = this.coatKey(b,face,p);
+    }
+    let key = forceKey === undefined ? (mix < .5 ? from : to) : forceKey;
+    if (this.wear === "bunnyhoodie") key = this.coatKey(key,face,p);
+    const sideWash = p.action === "groom2" && face.view === "side";
+    c.save();
+    if (forceKey === undefined && from !== to && mix > 0 && mix < 1 && !sideWash &&
+        !(["stand","groom"].includes(p.action) && this.wear !== "bunnyhoodie") && !p.wakeProgress) {
+      const reg = this.register(from,face,to,face,mix,p);
+      c.transform(reg.sx,0,reg.lean,reg.sy,0,0);
+    }
+    let view = face.view === "back" ? 2 : 0;
+    let eye = [-18.8,-131], crown = [-17,-167], neck = [-17,-81], shoulder = [61,-78];
+    let eyeWidth = 138, neckWidth = 112, angle = 0, reverseLens = false, cheek;
+    if (view === 2) {
+      if (this.wear!=="bunnyhoodie") c.scale(1-.04*p.rear,1+.009*p.breath+.045*p.rear);
+      crown = [6*p.peek,-164]; neck = [6*p.peek,-109]; shoulder = [35,-85];
+    } else if (key) {
+      const g = this.geometry(key,face,p);
+      c.transform(g.mirror*g.sx,0,g.mirror*g.lean,g.sy,g.mirror*g.dx,0);
+      const frame = this.extra.frames[key] || this.extra.frames.wash1_lift;
+      const fit = fittings[key] || (key.startsWith("dig") ? fittings.dig : fittings.wash);
+      const point = (u,v) => [g.left+u*g.w,g.top+v*g.h];
+      const outline=cheeks[key] || (key.startsWith("dig") ? cheeks.dig : null);
+      cheek=outline?.map(([x,y])=>point(x/100,y/100));
+      view = fit[0]; eye = point(fit[1],fit[2]); eyeWidth = fit[3]*g.w; angle = fit[4]*rad;
+      crown = point(fit[5],fit[6]); neck = point(fit[7],fit[8]); neckWidth = fit[9]*g.w;
+      shoulder = point(frame.body[0]+.04,frame.body[1]-.19);
+      if (key.startsWith("coat")) {
+        const lids = frame.lids || [];
+        view = lids.length === 1 || face.view === "side" ? 1 : 0;
+        if (lids.length) {
+          const eyes = lids.map(([,x,y,w,h]) => point(x+w/2,y+h/2));
+          eye = eyes[0];
+          if (eyes.length === 2) {
+            view = 0;
+            eye = [(eyes[0][0]+eyes[1][0])/2,(eyes[0][1]+eyes[1][1])/2];
+            eyeWidth = Math.hypot(eyes[0][0]-eyes[1][0],eyes[0][1]-eyes[1][1])*1.83;
+            angle = Math.atan2(eyes[1][1]-eyes[0][1],eyes[1][0]-eyes[0][0]);
+          } else eyeWidth = g.w*.40;
+        } else {
+          const centre = key.startsWith("coatdig") ? [.195+(frame.head[0]-.27),.60]
+            : key.startsWith("coatwipe") ? [frame.head[0]-.03,frame.head[1]-.07] : frame.head;
+          eye = point(...centre);
+          eyeWidth = g.w*(key.startsWith("coatwipe") ? .29 : view===1 ? .34 : .53);
+        }
+        if (key === "coatFlank") {angle=-1.77; eyeWidth=g.w*.255;}
+        if (key === "coatRoll") reverseLens = true;
+        if (hoodGlasses[key]) {
+          const [profile,x,y,width,degrees]=hoodGlasses[key];
+          view=profile; eye=point(x,y); eyeWidth=g.w*width; angle=degrees*rad;
+        }
+      }
+      if (sideWash) {
+        const [,,w,h] = this.parts[key], beat = washingBeat(p), pose = washPose(this.wear==="bunnyhoodie",beat,w,h);
+        const deform = ([x,y]) => {
+          const at = washPoint((x-g.left)*w/g.w,(y-g.top)*h/g.h,pose);
+          return point(at.x/w,at.y/h);
+        };
+        eye = deform(eye); crown = deform(crown); neck = deform(neck); shoulder = deform(shoulder);
+        if (cheek) cheek=cheek.map(deform);
+        angle += (riseDegrees*beat.lift-beat.dip)*rad;
+      } else if (this.wear !== "bunnyhoodie" && (p.action === "stand" || p.action === "groom") && from !== to) {
+        const head = this.landmark("head",face,p), fixed = this.marker(key,face,p,"head");
+        c.translate(head.x-fixed.x,head.y-fixed.y);
+      }
+    }
+    const paint = (id, anchor, width, offsetX, offsetY, rotation=angle, flatten=1, underCheek=false) => {
+      const rect = accessoryRects[id][view];
+      if (!rect) return;
+      let height = width * rect[3]/rect[2] * flatten;
+      if ((id === "scarf" || id === "collar") && Math.abs(rotation)<.8) {
+        // The side fringe hangs at the throat, which moves down as the head rotates.
+        const tipX=view===1 ? .12 : id==="scarf" ? .77 : .5;
+        const clearance=-anchor[1]-2-Math.sin(rotation)*width*(tipX-offsetX);
+        height=Math.min(height,Math.max(1,clearance/(Math.cos(rotation)*(1-offsetY))));
+      }
+      c.save(); c.translate(...anchor); c.rotate(rotation);
+      if (id === "glasses" && reverseLens) c.scale(-1,1);
+      if (id === "headapple") {
+        // The transparent tufts in the fruit expose the moving crown through this contact shadow.
+        c.save();
+        const contact=view===1 ? .794 : .828;
+        c.translate(0,height*(contact-offsetY)); c.scale(width*.44,height*.078);
+        const hollow=c.createRadialGradient(0,0,0,0,0,1);
+        hollow.addColorStop(0,"rgba(91,40,13,.46)");
+        hollow.addColorStop(.64,"rgba(124,57,25,.21)");
+        hollow.addColorStop(1,"rgba(124,57,25,0)");
+        c.fillStyle=hollow; c.fillRect(-1,-1,2,2); c.restore();
+      }
+      const [x,y,w,h]=rect;
+      c.drawImage(this.extra.accessoriesImage,x,y+(underCheek ? underCheekOffset : 0),w,h,-width*offsetX,-height*offsetY,width,height);
+      c.restore();
+    };
+    if (layer !== "head") {
+      const id=this.accessories.find(item=>item==="collar" || item==="scarf");
+      if (id) {
+        const width=neckWidth*(id==="collar" ? 1.55 : 1.39);
+        const neckAngle=angle+(view===1 ? -.14 : key==="sploot" ? -.35 : 0);
+        const band=(tucked=false)=>paint(id,neck,width,.5,view===1 ? .47 : view===2 ? .42 : .25,neckAngle,view===2 ? .72 : .88,tucked);
+        if (cheek) {
+          // The far lip sinks under the muzzle while the studs and knit project forward.
+          const jaw=cheekPath(cheek);
+          c.save(); c.clip(jaw); band(true); c.restore();
+          jaw.rect(-512,-512,1024,1024);
+          c.save(); c.clip(jaw,"evenodd"); band(); c.restore();
+        } else band();
+      }
+    }
+    if (layer !== "neck") for (const id of this.accessories) {
+      if (id === "glasses") paint(id,eye,eyeWidth*(view===1 ? 1.19 : 1.21),view===1 ? .179 : .5,.43,angle-.023,view===1 ? .72 : .79);
+      if (id === "headapple") paint(id,crown,42,.5,.73,angle+.004*p.ear+.035*(p.twist || 0));
+      if (id === "kiwitag") paint(id,[crown[0],crown[1]+11],38,.5,.46,angle-.17,.76);
+      if (id === "clover") {
+        paint(id,crown,31,.67,.91,angle-.25);
+        paint(id,shoulder,30,.48,.48,.38+.03*p.breath);
+      }
+    }
+    c.restore();
+  }
   clothing(c,face,p,neutralHead=false,forceKey) {
+    const layeredWash = face.view==="side" && p.action==="groom2" && washingBeat(p).lift>0;
+    const dressedGroom = p.action==="groom" && this.wear!=="bunnyhoodie" && this.groomPaint instanceof DressedGroomPaint;
+    if ((!this.poseHeadJoint || neutralHead) && !layeredWash && !dressedGroom) this.drawAccessories(c,face,p,forceKey,neutralHead ? "head" : "all");
     if (this.wear!=="beehat" || !this.extra?.extensionImage || this.probe || (this.poseHeadJoint && !neutralHead)) return;
     const side=face.view==="side" || p.action==="loaf" || forceKey==="loaf", back=face.view==="back";
     const view=back ? 2 : side ? 1 : 0;
@@ -860,10 +1069,10 @@ class Puppet {
     c.save();
     this.place(c, x, ground, size, p);
     const facing = face;
-    const neutralFront = this.wear && !turn && !["groom","groom2","stand"].includes(p.action) && facing.view==="front" && poseCels(facing,p).every((v,i)=>i===2 || !v);
+    const neutralFront = (this.wear !== "bunnyhoodie" && (this.wear || this.accessories?.length)) && !turn && !["groom","groom2","stand"].includes(p.action) && facing.view==="front" && poseCels(facing,p).every((v,i)=>i===2 || !v);
     this.poseHeadJoint = neutralFront;
     if (turn) {
-      this.turnWear = Boolean(this.wear==="beehat" && this.extra?.extensionImage);
+      this.turnWear = Boolean(this.wear==="beehat" || this.accessories?.length);
       try { this.paintTurn(c,turn,p); } finally { this.turnWear=false; }
     } else {
       this.paint(c,face,p);
@@ -883,6 +1092,31 @@ class Puppet {
       }
     }
     c.restore();
+  }
+}
+
+// Dress the registered portrait and the clean chest plate before the groom
+// painter lays down the moving palms. Its caches live for one outfit only.
+class DressedGroomPaint extends GroomPaint {
+  constructor(rig,face,p) {
+    super(rig,face,p);
+    this.calm.dressedPortrait=true;
+  }
+  rubbingCoat() {
+    if (this.rubBody) return this.rubBody;
+    const plate=super.rubbingCoat(), c=plate.getContext("2d");
+    const {w,h,left,top}=this.geometry, rig=this.rig;
+    const [dx,dy]=this.guide.bridges.headTravel;
+    c.save();
+    c.translate(dx,dy); c.scale(plate.width/w,plate.height/h); c.translate(-left,-top);
+    rig.drawAccessories(c,this.face,this.calm,null,"neck");
+    if (rig.accessories.some(id=>id==="collar" || id==="scarf")) {
+      c.save(); c.beginPath(); c.rect(-108,-93,176,31); c.clip();
+      rig.part(c,"fHead",...rig.art.front.fHead); c.restore();
+    }
+    rig.drawAccessories(c,this.face,this.calm,null,"head");
+    c.restore();
+    return plate;
   }
 }
 export { Puppet, clamp, ease, readMasks, maskAt };

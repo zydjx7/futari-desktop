@@ -9,12 +9,12 @@ use std::{
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
-pub const MOMENTS: [&str; 18] = [
-    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
+pub const MOMENTS: [&str; 19] = [
+    "stump", "back", "leap", "binky", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
     "stretch", "flop", "nudge", "alert", "tilt",
 ];
-pub const NOTES: [&str; 25] = [
-    "stump", "back", "leap", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
+pub const NOTES: [&str; 26] = [
+    "stump", "back", "leap", "binky", "pet", "chew", "nap", "sniff", "stand", "groom", "groom2", "dig", "loaf", "sploot",
     "stretch", "flop", "nudge", "alert", "tilt", "peek", "rest", "hop", "tunnel", "listen",
     "quiet", "scenery",
 ];
@@ -457,6 +457,14 @@ impl LocalAlbum {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binky_is_a_collectible_moment() {
+        assert!(MOMENTS.contains(&"binky") && NOTES.contains(&"binky"));
+        let meta = UploadMeta {id:Uuid::new_v4().to_string(),captured:1_700_000_000_000,
+            offset:540,scene:"desktop".into(),light:"day".into(),pose:"binky".into(),title:String::new()};
+        assert!(validate_upload_meta(&meta).is_ok());
+    }
 
     fn sample_png(width: u32, height: u32) -> Vec<u8> {
         let mut out = Vec::new();

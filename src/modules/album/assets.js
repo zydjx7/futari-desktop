@@ -7,6 +7,7 @@ import { shell } from "../../app/views.js";
 import { plain } from "../../shared/http.js";
 import { h } from "../../shared/content.js";
 import { rabbitNameQuery } from "../rabbit/name.js";
+import { rabbitArt } from "../rabbit/art.js";
 
 const scripts = {
   "book.js": book,
@@ -29,6 +30,6 @@ export async function albumAsset(ctx, name) {
   const send = (body, type) => new Response(body, { headers: { "Content-Type": type } });
   if (Object.hasOwn(scripts, name)) return send(scripts[name], "text/javascript; charset=utf-8");
   if (name === "album.css") return send(css, "text/css; charset=utf-8");
-  if (name === "paper.webp") return send((await import("../rabbit/art/paper.webp")).default, "image/webp");
+  if (name === "paper.webp") return rabbitArt(ctx, "paper.webp");
   return plain("找不到内容", 404);
 }

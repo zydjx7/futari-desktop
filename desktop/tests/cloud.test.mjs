@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Use the real web router and its migrations for the cross-repository assertions.
-const webRevision = "8f1824979885ff553428b132b3a15004cd49b5e7";
+const webRevision = "9ff4b400abbf1c07421f25c094f378e8e6c4eb0e";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
 test("desktop cloud API and web integration", () => {

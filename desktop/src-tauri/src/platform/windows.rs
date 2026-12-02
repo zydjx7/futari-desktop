@@ -36,7 +36,7 @@ fn cname(w: HWND) -> String {
     }
 }
 static EVENTS: OnceLock<Sender<NativeEvent>> = OnceLock::new();
-fn send(e: NativeEvent) {
+pub(super) fn send(e: NativeEvent) {
     if let Some(s) = EVENTS.get() {
         let _ = s.send(e);
     }

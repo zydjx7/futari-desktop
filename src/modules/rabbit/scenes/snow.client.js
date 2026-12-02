@@ -68,6 +68,7 @@ export async function createSnow(texture, signal) {
     depth,
     size: (w, h, x, y) => Math.min(h * (0.086 + 0.255 * depth(x, y) ** 0.92), w * 0.49),
     props: {
+      xmastree:[.31,.74], giftbox:[.415,.83], rockinghorse:[.74,.77], openbook:[.57,.93],
       tent:[.39,.74], cage:[.68,.68],
       bell: [0.12,0.64],
       applewood: [0.33,0.94],

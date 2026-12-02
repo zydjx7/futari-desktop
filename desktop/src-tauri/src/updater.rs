@@ -368,6 +368,31 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     #[test]
+    #[ignore = "requires published release assets"]
+    fn published_ui_round_trip() {
+        let expected = std::env::var("FUTARI_VERIFY_UI_VERSION").unwrap();
+        let verify_archive = |release: Release, bytes: Vec<u8>| {
+            assert_eq!(release.version, expected);
+            assert_eq!(release.min_app_version, UI_GENERATION);
+            verify(&release, &bytes).unwrap();
+            let dir = tempfile::tempdir().unwrap();
+            unpack(&bytes, dir.path()).unwrap();
+            for asset in ["art/accessories.webp", "art/goods.webp", "vendor/art/accessories-layout.client.js", "catalog.json"] {
+                assert!(dir.path().join(asset).is_file(), "missing {asset}");
+            }
+            println!("verified {} bytes, SHA-256 {}", bytes.len(), release.sha256);
+        };
+        let dir = PathBuf::from(std::env::var_os("FUTARI_VERIFY_R2_DIR").unwrap());
+        let manifest: Manifest = serde_json::from_slice(&fs::read(dir.join("manifest.json")).unwrap()).unwrap();
+        verify_archive(manifest.ui.unwrap(), fs::read(dir.join(format!("ui-{expected}.zip"))).unwrap());
+        tauri::async_runtime::block_on(async {
+            let github = crate::github_updates::Github::new().unwrap();
+            let release = github.latest().await.unwrap().unwrap();
+            assert_eq!(release.version, expected);
+            verify_archive(release, github.bundle(&expected).await.unwrap());
+        });
+    }
+    #[test]
     fn signed_release_and_tamper() {
         let k = SigningKey::from_bytes(&[23; 32]);
         let data = b"sample";

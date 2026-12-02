@@ -23,6 +23,7 @@ export function createPaper() {
       };
     },
     props: {
+      xmastree:[.24,.67], giftbox:[.36,.76], rockinghorse:[.82,.72], openbook:[.58,.92],
       tent:[.205,.66], cage:[.56,.64],
       bell: [0.1,0.64],
       applewood: [0.36,0.89],

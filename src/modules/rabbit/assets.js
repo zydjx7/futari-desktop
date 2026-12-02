@@ -17,11 +17,13 @@ import props from "./props.client.js";
 import stationery from "./stationery.client.js";
 import packs from "./packs.client.js";
 import layout from "./art/layout.client.js";
+import accessoriesLayout from "./art/accessories-layout.client.js";
 import actionLayout from "./art/action-layout.client.js";
 import paperPack from "./scenes/paper.client.js";
 import snowPack from "./scenes/snow.client.js";
 import css from "./room.css";
 import { plain } from "../../shared/http.js";
+import { rabbitArt } from "./art.js";
 
 const scripts = {
   "room.js": room,
@@ -43,19 +45,9 @@ const scripts = {
   "packs.js": packs,
   "layout.js": layout,
   "action-layout.js": actionLayout,
+  "art/accessories-layout.client.js": accessoriesLayout,
   "scenes/paper.js": paperPack,
   "scenes/snow.js": snowPack
-};
-const images = {
-  "art/wardrobe-actions.webp": () => import("./art/wardrobe-actions.webp"),
-  "art/goods.webp": () => import("./art/goods.webp"),
-  "art/caramel.webp": () => import("./art/caramel.webp"),
-  "art/actions.webp": () => import("./art/actions.webp"),
-  "art/stationery.webp": () => import("./art/stationery.webp"),
-  "art/photography.webp": () => import("./art/photography.webp"),
-  "art/paper.webp": () => import("./art/paper.webp"),
-  "art/snow-field.webp": () => import("./art/snow-field.webp"),
-  "art/snow-foreground.webp": () => import("./art/snow-foreground.webp")
 };
 
 export async function roomAsset(ctx, path) {
@@ -65,7 +57,12 @@ export async function roomAsset(ctx, path) {
   const send = (body, type) => new Response(body, { headers: { "Content-Type": type } });
   if (path === "/app/room-launch.js") return send(launch, "text/javascript; charset=utf-8");
   if (Object.hasOwn(scripts, name)) return send(scripts[name], "text/javascript; charset=utf-8");
-  if (Object.hasOwn(images, name)) return send((await images[name]()).default, "image/webp");
+  if (name.startsWith("art/")) {
+    let filename;
+    try { filename = decodeURIComponent(name.slice(4)); }
+    catch { return plain("文件名无效", 400); }
+    if (/^[^/\\\u0000-\u001f\u007f]+\.webp$/u.test(filename)) return rabbitArt(ctx, filename);
+  }
   if (name === "room.css") return send(css, "text/css; charset=utf-8");
   return plain("找不到内容", 404);
 }

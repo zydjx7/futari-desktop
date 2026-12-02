@@ -33,6 +33,7 @@ struct Runtime {
     album: LocalAlbum,
     display: Display,
     stage_ready: bool,
+    opening_furnishings: bool,
     on_desktop: bool,
     visible: bool,
     selecting: bool,
@@ -147,7 +148,7 @@ fn sync(app: &AppHandle, force: bool) {
     let card_hwnd = card.as_ref().map(hwnd).unwrap_or(0);
     let ext = a.native.foreground_external(stage_hwnd, card_hwnd);
     let on_desktop = a.native.is_desktop(stage_hwnd, card_hwnd);
-    let (mode, visible, show, interactive, topmost, paper, above_icons, display, conceal_card, ground_input, walk, separate_props) = {
+    let (mode, visible, show, interactive, topmost, paper, above_icons, display, conceal_card, ground_input, walk, placed, separate_props) = {
         let mut c = a.core();
         let s = c.store.settings();
         if c.locked || s.mode == Mode::Hidden {
@@ -158,7 +159,7 @@ fn sync(app: &AppHandle, force: bool) {
         let interactive = c.selecting || c.camera;
         let visible = !c.locked && (c.selecting || c.camera || s.mode != Mode::Hidden);
         let items = if s.cloud { c.cloud_placed.as_slice() } else { c.store.placed() };
-        let placed = items.iter().any(|id| !matches!(id.0.as_str(), "beehat" | "bunnyhoodie"));
+        let placed = !items.is_empty() && store::has_furnishings(items, &store::catalog());
         if !placed || s.mode != Mode::Overlay || interactive || c.locked { c.at_furniture = false; }
         let topmost = interactive || c.overlay_topmost(s.mode);
         let separate_props = placed && s.mode != Mode::Desktop && !interactive && !c.locked;
@@ -181,6 +182,7 @@ fn sync(app: &AppHandle, force: bool) {
             conceal_card,
             c.play_mode && !interactive,
             c.play_mode,
+            placed,
             separate_props,
         )
     };
@@ -206,6 +208,9 @@ fn sync(app: &AppHandle, force: bool) {
         let props = hwnd(&w);
         a.native.furnishings(props, display, separate_props, anchor);
         if separate_props { anchor = props; }
+        if !placed { let _ = w.destroy(); }
+    } else if separate_props {
+        open_furnishings(app);
     }
     a.native.present(stage_hwnd, display, mode, anchor, visible, interactive, topmost);
     a.core().wall_active = active;
@@ -215,6 +220,30 @@ fn sync(app: &AppHandle, force: bool) {
     if let Some(w) = card {
         let _ = w.emit_to("card", "desktop-view", &v);
     }
+}
+// WebView2 window creation must run outside the synchronous IPC handler.
+// Recheck the current basket when creation completes: an item may have been
+// put away or the camera opened while the webview was starting.
+fn open_furnishings(app: &AppHandle) {
+    {
+        let a = app.state::<App>();
+        let mut c = a.core();
+        if c.opening_furnishings { return; }
+        c.opening_furnishings = true;
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let result = build_window(&handle, "furnishings", "furnishings.html")
+            .and_then(|w| w.set_ignore_cursor_events(true));
+        handle.state::<App>().core().opening_furnishings = false;
+        match result {
+            Ok(()) => {
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || sync(&app, true));
+            }
+            Err(error) => eprintln!("Furnishings window: {error}"),
+        }
+    });
 }
 fn apply_mode(app: &AppHandle, mode: Mode, close: bool) -> Result<()> {
     let a = app.state::<App>();
@@ -485,13 +514,14 @@ fn event(app: &AppHandle, e: NativeEvent) {
         }
         NativeEvent::Drop => visual(app, "drop"),
         NativeEvent::Lock(v) => tick(app, Some(v)),
-        #[cfg(target_os = "macos")]
         NativeEvent::Sound(loud) => {
             let _ = app.emit_to("card", "microphone-detected", loud);
             let state = app.state::<App>();
             let c = state.core();
             if c.visible && !c.locked && !c.camera && !c.selecting {
-                drop(c); let _ = app.emit_to("stage", "mic-sound", loud); }
+                drop(c);
+                let _ = app.emit_to("stage", "mic-sound", loud);
+            }
         }
         NativeEvent::Tick => tick(app, None),
     }
@@ -683,7 +713,7 @@ fn set_option(app: AppHandle, option: Setting) -> Result<()> {
         }
         Setting::Gesture(key) => {
             const ALLOWED: &[&str] = &[
-                "pet", "stand", "alert", "groom", "groom2", "dig", "tilt", "sniff", "listen",
+                "pet", "stand", "alert", "groom", "groom2", "dig", "chin", "binky", "tilt", "sniff", "listen",
                 "peek", "back", "loaf", "sploot", "flop", "stretch",
                 "tunnel", "ball", "bed", "bowl",
             ];
@@ -1222,6 +1252,7 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
             album,
             display,
             stage_ready: false,
+            opening_furnishings: false,
             on_desktop: false,
             visible: false,
             selecting: false,
@@ -1243,8 +1274,6 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         account: Default::default(),
         root: scenes::roots(&save_root)?,
     });
-    let furniture = build_window(&handle, "furnishings", "furnishings.html")?;
-    furniture.set_ignore_cursor_events(true)?;
     let wallpaper = build_window(&handle, "wallpaper", "wallpaper.html")?;
     wallpaper.set_ignore_cursor_events(true)?;
     let stage = build_window(&handle, "stage", "index.html")?;
@@ -1327,10 +1356,9 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
 }
 #[tauri::command]
 async fn microphone(enabled: Option<bool>) -> Result<bool> {
-    #[cfg(target_os = "macos")]
-    return tauri::async_runtime::spawn_blocking(move || platform::microphone(enabled)).await.map_err(|e|e.to_string())?;
-    #[cfg(not(target_os = "macos"))]
-    { let _ = enabled; Ok(false) }
+    tauri::async_runtime::spawn_blocking(move || platform::microphone(enabled))
+        .await
+        .map_err(|e| e.to_string())?
 }
 fn main() {
     let app = tauri::Builder::default()
@@ -1378,6 +1406,7 @@ fn main() {
     match app {
         Ok(a) => a.run(|h, e| {
             if matches!(e, tauri::RunEvent::Exit) {
+                let _ = platform::microphone(Some(false));
                 if let Some(a) = h.try_state::<App>() {
                     let mut c = a.core();
                     let open = !c.locked;

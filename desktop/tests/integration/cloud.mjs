@@ -10,7 +10,7 @@ const secrets = Object.fromEntries(
   ]),
 );
 const harness = createTestHarness({
-  workers: [{ configPath: "desktop/cloud/wrangler.jsonc", secrets },{configPath:"wrangler.jsonc",secrets}],
+  workers: ["desktop/cloud/wrangler.jsonc", "wrangler.jsonc"].map(configPath => ({ configPath, env: "production", secrets })),
 });
 after(() => harness.close());
 function call(name, { token, body, ip = "192.0.2.2" } = {}) {
@@ -68,7 +68,7 @@ test("desktop bridge • role, cloud wallet, idempotency, mail, session revocati
     const denied=await harness.fetch("https://test.invalid/v1/"+route,{headers:{Origin:"https://external.invalid",Authorization:"Bearer "+token}});
     assert.equal(denied.status,403);
   }
-  const site=harness.getWorker("private-notes-local");
+  const site=harness.getWorker("private-notes");
   const web=await site.fetch("https://test.invalid/login",{method:"POST",headers:{Origin:"https://test.invalid"},body:new URLSearchParams({passcode:secrets.PASSCODE_HER}),redirect:"manual"});
   assert.equal(web.status,303);
   const webCookie=web.headers.get("Set-Cookie").split(";")[0];
@@ -86,7 +86,7 @@ test("desktop bridge • role, cloud wallet, idempotency, mail, session revocati
   const state = async () => (await call("state", { token })).json();
   const initial = await state();
   assert.equal(initial.name,"焦糖兔");
-  const bridgeRequest = (route, headers, body) => harness.getWorker("futari-desktop-local")
+  const bridgeRequest = (route, headers, body) => harness.getWorker("futari-desktop")
     .fetch("https://test.invalid/v1/"+route,{method:"POST",headers,body});
   const bearer = { Authorization:"Bearer "+token, "Content-Type":"application/json" };
   const nameBody = JSON.stringify({name:"糯米"});
@@ -149,6 +149,13 @@ test("desktop bridge • role, cloud wallet, idempotency, mail, session revocati
   assert.deepEqual((await state()).placed.sort(),["ball","beehat","cage","lacebed","tent"]);
   assert.equal((await call("place",{token,body:{item:"bunnyhoodie",placed:true}})).status,200);
   assert.deepEqual((await (await webpage("state")).json()).placed.sort(),["ball","bunnyhoodie","cage","lacebed","tent"]);
+  for (const item of ["glasses","scarf","clover"]) {
+    await DB.prepare("INSERT INTO rabbit_inventory(item,quantity,placed) VALUES(?,1,0)").bind(item).run();
+    assert.equal((await call("place",{token,body:{item}})).status,200);
+  }
+  assert.deepEqual((await state()).placed.filter(id=>initial.shop[id].category==="wearable").sort(),["clover","glasses","scarf"]);
+  assert.equal((await call("place",{token,body:{item:"bunnyhoodie"}})).status,200);
+  assert.deepEqual((await state()).placed.filter(id=>initial.shop[id].category==="wearable").sort(),["bunnyhoodie","glasses"]);
   const pixels = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAtAAAALQAQAAAACRLHoxAAAAVUlEQVR42u3BAQEAAACCIP+vbkhAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8Gj/8AAB3Rn5DAAAAABJRU5ErkJggg==",
     "base64",
@@ -186,7 +193,7 @@ test("desktop bridge • role, cloud wallet, idempotency, mail, session revocati
   });
   assert.equal(webImg.status, 200);
   assert.deepEqual(Buffer.from(await webImg.arrayBuffer()), pixels);
-  const bridge=harness.getWorker("futari-desktop-local");
+  const bridge=harness.getWorker("futari-desktop");
   const deskImg = await bridge.fetch("https://test.invalid/v1/album/" + shotId + "/image", {
     headers: { Authorization: "Bearer " + token },
   });

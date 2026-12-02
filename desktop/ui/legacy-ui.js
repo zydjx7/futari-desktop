@@ -5,8 +5,13 @@ export function applyLegacyMatte() {
     root.style.backgroundColor = "#00ff00";
 }
 
-// The old native gesture and album allowlists predate these two animations.
-export const extraPose = id => id === "dig" || id === "groom2";
+// Older shells expose fewer native gestures and collectible moments.
+export const extraPose = id => ["dig", "groom2", "binky", "chin"].includes(id);
+export function savedPose(id, moments) {
+  if (id === "binky" && !moments?.includes(id)) return "leap";
+  if (!moments && extraPose(id)) return id === "groom2" ? "groom" : "quiet";
+  return id;
+}
 // WebKit on the first Monterey releases only provides getRandomValues.
 export function requestId() {
   if (crypto.randomUUID) return crypto.randomUUID();

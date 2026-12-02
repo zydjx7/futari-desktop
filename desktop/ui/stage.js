@@ -1,5 +1,5 @@
 import { furnitureChannel } from "./furniture-channel.js";
-import { applyLegacyMatte, extraPose, listenLegacyGesture, requestId } from "./legacy-ui.js";
+import { applyLegacyMatte, savedPose, extraPose, listenLegacyGesture, requestId } from "./legacy-ui.js";
 import art from "./vendor/layout.js";
 import actions from "./vendor/action-layout.js";
 import { Puppet, clamp, ease, foreContact, poseCels } from "./vendor/motion.js";
@@ -10,7 +10,7 @@ import { bowl, tunnelBack, tunnelFront, tunnelPlacement, nightLight } from "./ve
 import { daylight, lightWash, nightFigure } from "./vendor/light.js";
 import {
   icon,
-  loadGoods, paintIcon, isWearable, shelterTrip, shelterPlacement, drawTentRim, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals,
+  loadGoods, paintIcon, isWearable, placementVisits, furnishingTrip, shelterTrip, shelterPlacement, drawTentRim, furnishingSize, furnitureTask, snackTask, drawFurnishing, petals,
   paintWillow,
   willowShape,
   willowRestAngle,
@@ -51,8 +51,8 @@ const actor = stamp.getContext("2d"),
   ink = pet.getContext("2d"),
   terrain = world.getContext("2d");
 
-const [atlas, icons, limbs, paperTex, extensionImage] = await Promise.all(
-  ["caramel", "stationery", "actions", "paper", "wardrobe-actions"].map((n) =>
+const [atlas, icons, limbs, paperTex, extensionImage, accessoriesImage] = await Promise.all(
+  ["caramel", "stationery", "actions", "paper", "wardrobe-actions", "accessories"].map((n) =>
     image(new URL("./art/" + n + ".webp", import.meta.url).href),
   ),
 );
@@ -71,7 +71,7 @@ function sendFurniture() {
   if (separateFurniture()) {
     for (const o of [...things].sort((a,b) => a.z-b.z)) {
       if (o.name === "lamp") continue;
-      const padding = ["lantern","cage"].includes(o.name) ? o.w * .5 : 2;
+      const padding = ["lantern","cage","xmastree"].includes(o.name) ? o.w * .5 : ["giftbox","rockinghorse"].includes(o.name) ? o.w*.25 : 2;
       const x = Math.floor(o.x-padding), y = Math.floor(o.y-padding);
       const width = Math.ceil(o.x+o.w+padding-x), height = Math.ceil(o.y+o.h+padding-y);
       // Older WebKit sends base64 tiles through a single localStorage entry.
@@ -86,7 +86,9 @@ function sendFurniture() {
       if (o.name === "tunnel") c.drawImage(sprites.back, o.x,o.y,o.w,o.h);
       if (o.name === "ball") o.shape = willowShape(o.x+o.w/2,o.base,o.w,ballAngle);
       groundThing(c,o);
-      tiles.push({x,y,width,height,pixels:c.getImageData(0,0,tile.width,tile.height)});
+      const tree = o.name === "xmastree" && currentLight !== "day"
+        ? {x:o.x-x,y:o.y-y,w:o.w,h:o.h,age:life.clock-(o.touched??-10),light:currentLight} : undefined;
+      tiles.push({x,y,width,height,tree,pixels:c.getImageData(0,0,tile.width,tile.height)});
     }
   }
   publishFurniture({tiles});
@@ -156,7 +158,7 @@ const sprites = {
 const rim = sprites.tunnel;
 const rimPixels = rim.getContext("2d").getImageData(0, 0, rim.width, rim.height).data;
 const paperPattern = terrain.createPattern(paperTex, "repeat");
-const puppet = new Puppet(atlas, art, { ...actions, image: limbs, extensionImage });
+const puppet = new Puppet(atlas, art, { ...actions, image: limbs, extensionImage, accessoriesImage });
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 configureAlbum({
@@ -307,6 +309,15 @@ async function refreshSatiety() {
 
 const isNest = name => ["bed","toastbed","knitbed","lacebed"].includes(name);
 
+const visits = placementVisits();
+function approach(obj, task) {
+  return furnishingTrip(obj, task, life, scene, innerWidth, innerHeight, puppet);
+}
+function visitNewFurnishing() {
+  if (life.held || life.trip || life.pending || occupied() || ["chin","binky","turn"].includes(life.state.kind)) return;
+  const obj = visits.take(things);
+  if (obj) life.issue(approach(obj,"chin"));
+}
 life.habitat = (routes = true) => {
   if (view?.visible && performance.now() >= nextSatietyRead) refreshSatiety();
   if (!scene?.props) return { desktop: true, satiety, night: daylight(view?.atmosphere || "auto") === "night" };
@@ -319,7 +330,8 @@ life.habitat = (routes = true) => {
   const bowl = things.find(o => o.name === "bowl");
   return {
     desktop: true, satiety,
-    shelter: routes && shelterTrip(things, life.autoIndex, innerWidth, h),
+    book: routes && approach(things.find(o => o.name === "openbook"),"read"),
+      shelter: routes && shelterTrip(things, life.autoIndex, innerWidth, h),
     mat: mat && { key: "go", x: (mat.x + mat.w / 2) / innerWidth, y: (mat.y + mat.h * .72) / h },
     quietSpot: quiet && { key: "go", x: (quiet.x + quiet.w * .94) / innerWidth, y: quiet.base / h - .012 },
     tunnel: log && { key: "go", x: (log.x + log.w * .348) / innerWidth, y: log.base / h + .04, after: "tunnel" },
@@ -349,7 +361,7 @@ function layout() {
   currentLight = daylight(view.atmosphere || "auto");
   lastLightKey = (view.atmosphere || "auto") + ":" + currentLight;
   const placed = view.placed || [];
-  puppet.wear = placed.find(isWearable);
+  puppet.dress(placed);
   puppet.snow = scene.id === "snow";
   const area = workMetrics(view,w,h);
   const cameraLayout = view.camera && !isMac;
@@ -357,7 +369,6 @@ function layout() {
     const name = anchor === "bed" ? (placed.find(id=>["toastbed","knitbed","lacebed"].includes(id)) || "bed")
         : anchor === "lamp" && placed.includes("lantern") ? "lantern" : anchor;
       if ((name !== "lamp" || scene.id === "desktop") && !placed.includes(name)) continue;
-    if (name === "lantern" && currentLight === "day") continue;
       if (name === "lamp" && currentLight !== "night") continue;
     const settings = view.settings.furnishings?.[name];
     const saved = !cameraLayout && (propDrag?.name === name ? propDrag.position : settings?.position);
@@ -402,7 +413,7 @@ function layout() {
     }
     things.push({
       name,
-      z: ["tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
+      z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
       x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
       y: bottom - height,
       w: width,
@@ -417,7 +428,7 @@ function layout() {
     w,
     h,
     currentLight,
-    things.find((o) => o.name === "lamp" || o.name === "lantern"),
+    things.find(o => o.name === "xmastree") ?? things.find((o) => o.name === "lamp" || o.name === "lantern"),
     scene.id === "snow",
   );
   if (scene.id === "paper") {
@@ -684,7 +695,9 @@ function act(key, item, atBowl = false) {
       const visit=furnishingVisits.get(key) || 0;
       furnishingVisits.set(key,visit+1);
       const shelter = shelterTrip([obj],visit,innerWidth,innerHeight);
-      if (shelter) life.issue(shelter);
+      if (["xmastree","giftbox","rockinghorse","openbook"].includes(key)) {
+        life.issue(approach(obj,furnitureTask(key,visit)));
+      } else if (shelter) life.issue(shelter);
       else life.go((obj.x+obj.w*(key==="teaset" ? .94 : .5))/innerWidth,obj.base/innerHeight-.012,furnitureTask(key,visit));
       play();return true;
     }
@@ -890,6 +903,7 @@ function poseIn(cropBox) {
       }
     }
   }
+  if (action === "binky" && p.height > .04 && head) return "binky";
   if (action === "hop" && p.height > 0.043)
     return face.view === "side" ? "leap" : "hop";
   if (!p.turn && face.view === "back" && visible(0.01, 0.2)) return "back";
@@ -965,7 +979,7 @@ function observeMoment(moment) {
       chew: "nibble",
       sniff: "sniff",
       stand: "stand",
-      groom: "groom", dig: "dig", groom2: "groom2",
+      binky: "binky", groom: "groom", dig: "dig", groom2: "groom2",
       loaf: "loaf",
       sploot: "sploot",
       stretch: "stretch",
@@ -985,7 +999,7 @@ const cameraSceneProxy = {
   get desktopCamera() { return view?.desktopCamera; },
   portrait() {
     if (!figure) return null;
-    const extent = Math.ceil(figure.size * 1.7);
+    const extent = figure.extent;
     return rabbitPortrait(actor.getImageData(0, 0, stamp.width, stamp.height).data,
       stamp.width, stamp.height, Math.round(figure.cx - extent / 2),
       Math.round(figure.ground - extent * 0.81), extent,
@@ -1027,8 +1041,7 @@ const cameraSceneProxy = {
       pose: poseIn(cropBox),
       title: "",
     };
-    if (!view.albumMoments && extraPose(shot.pose))
-      shot.pose = shot.pose === "groom2" ? "groom" : "quiet";
+    shot.pose = savedPose(shot.pose,view.albumMoments);
     if (view.desktopCamera) {
       const crop = [cropBox.x / innerWidth, cropBox.y / innerHeight,
         cropBox.side / innerWidth, cropBox.side / innerHeight];
@@ -1072,6 +1085,7 @@ async function apply(v) {
   if (propDrag && (v.camera || v.selecting || prev?.settings.mode !== v.settings.mode ||
       !v.placed.includes(propDrag.name))) propDrag=null;
   view = v;
+  visits.update(v.placed);
   if (!prev || prev.settings.cloud !== v.settings.cloud || (!prev.visible && v.visible)) refreshSatiety();
   if (v.name) camera.setName(v.name);
   sel.hidden = !v.selecting;
@@ -1080,7 +1094,7 @@ async function apply(v) {
   if (!v.visible || v.selecting) stop();
 
   cameraHost.classList.toggle("desktop-camera", v.desktopCamera);
-  puppet.wear = v.placed.find(isWearable);
+  puppet.dress(v.placed);
   const hasFurniture = v.placed.some(id => !isWearable(id));
   const macCamera = v.camera && isMac;
   const fullHabitat = !v.desktopCamera && ((v.camera && (!macCamera || v.wallActive)) || (v.wallActive && (v.settings.mode === "desktop" || hasFurniture)));
@@ -1198,6 +1212,7 @@ function tick(t) {
       hoverAt = life.clock;
       act("stand");
     }
+    visitNewFurnishing();
     life.update(previous ? Math.min((t - previous) / 1000, 0.12) : 0);
     previous = t;
     draw(t);
@@ -1285,7 +1300,8 @@ function draw(t) {
     light: currentLight,
   };
 
-  const extent = Math.ceil(side * 1.7);
+  const extent = Math.ceil(side * (p.action === "binky" ? 2.2 : 1.7));
+  figure.extent = extent;
   const ox = Math.round(x - extent * 0.5),
     oy = Math.round(ground - extent * 0.81);
   const sr = Math.min(ratio, 1.5),
@@ -1569,7 +1585,7 @@ function handleHover(x, y, now) {
 }
 
 listenLegacyGesture(key => {
-  if (view?.visible && !view.albumMoments && !view.camera && !view.selecting) act(key);
+  if (view?.visible && !view.albumMoments?.includes(key === "chin" ? "binky" : key) && !view.camera && !view.selecting) act(key);
 });
 
 await listen("mic-sound", ({ payload: loud }) => {

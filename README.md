@@ -6,10 +6,10 @@
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Windows 0.2.11 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.11/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.2.11 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.11/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| Windows x64 | [Windows 0.2.12 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.12/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
+| macOS 12 及以上 | [macOS 0.2.12 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.12/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-0.2.11 新增兔耳绒衣、小胖蜂帽、蕾丝窝、棉纸帐篷和暖灯兔笼，小兔也学会了疯狂刨地与甩手洗大脸。穿戴物可以和桌面摆件一起使用。本版修复了 Mac 相机与自定义摆件的位置，签名 UI 更新兼容 0.2.8 及以上版本。其他版本和更新记录见 [GitHub Releases](https://github.com/zydjx7/futari-desktop/releases)。
+桌宠壳 0.2.12 配套签名热更新 2026.12.02.2。冬日新增 11 件道具、四槽位叠穿、Binky 开心扭身跳和蹭下巴。两端均支持默认关闭的纯本机麦克风声音互动。0.2.8 起的云端模式、macOS 0.2.9 起和 Windows 0.2.11 起的本机模式可在手账检查更新。原生本机叠穿、Windows 麦克风和 Binky 拍立得标签需要 0.2.12 安装包。
 
 ## 桌面操作
 

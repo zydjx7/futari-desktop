@@ -6,7 +6,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const same = (a, b) => a.view === b.view && (a.view !== "side" || a.dir === b.dir);
 const sleep = new Set(["loaf", "sploot", "flop"]);
 const stretchChance = { loaf: .30, sploot: .65, flop: .80 };
-const flank = new Set(["sniff", "sploot", "stretch", "flop", "nudge", "dig", "groom2"]);
+const flank = new Set(["sniff", "sploot", "stretch", "flop", "nudge", "dig", "groom2", "binky", "chin"]);
 const durations = {
   peek: 2.46,
   pet: 2.25,
@@ -21,6 +21,9 @@ const durations = {
   dig: digDuration,
   stretch: 3.6,
   nudge: 2.1,
+  binky: 1.25,
+  chin: 1.55,
+  read: 4.6,
   alert: 1.65,
   startle: 1.25,
   tilt: 2.4
@@ -122,7 +125,7 @@ export class RabbitLife {
     else {
       this.pending = task;
       // Finish the current contact/turn and let persistent poses release their joints.
-      if (!["turn", "hop", "eat", "tunnel"].includes(s.kind) && s.release == null) {
+      if (!["turn", "hop", "eat", "tunnel", "binky"].includes(s.kind) && s.release == null) {
         s.release = s.age;
         if (s.kind === "stand") s.releaseTime = Math.max(.12,standDrop*standLevel(s.age));
         if (["groom","groom2","dig"].includes(s.kind)) s.releaseTime = .32;
@@ -245,7 +248,7 @@ export class RabbitLife {
     if (sleep.has(route.key)) route = { key: "sniff" };
     if (sleep.has(route.after) || route.after === "rest") route = { ...route, after: "sniff" };
     this.begin(pick([route, { key: pick(["groom","groom2"]) }, { key:"dig" }, { key: "stand" }, { key: "tilt" },
-      env.shelter, env.ball, env.tunnel, env.applewood, env.bowl].filter(Boolean)));
+      env.book, env.shelter, env.ball, env.tunnel, env.applewood, env.bowl].filter(Boolean)));
   }
   update(dt) {
     this.clock += dt;
@@ -334,6 +337,7 @@ export class RabbitLife {
       this.wakeFromRest(this.held ? false : undefined);
     }
     else if (s.kind === "pet") {
+      if (this.petStreak === 1 && Math.random() < .12) return this.begin({key:"binky"});
       this.state = { kind: "savor", age: 0, duration: rand(4, 7), strokes: this.petStreak };
     } else if (s.kind === "savor" && s.strokes >= 3 && this.calm >= .78 && this.clock >= this.waryUntil)
       this.begin({ key: "flop", autoRest: true });
@@ -407,6 +411,25 @@ export class RabbitLife {
         p.planted = 1 - ease(0.83, 0.97, t);
         p.foreSlip = (s.x1 - s.x0) * (b.travel - 0.9);
       }
+    } else if (s.kind === "binky") {
+      const age = s.age, air = clamp((age - .18) / .80);
+      const twist = Math.sin(2*Math.PI*clamp((age-.38)/.45)) * pulse(.38,.83,age);
+      p.height = .43 * 4*air*(1-air);
+      p.twist = twist;
+      p.pitch = this.face.dir * (9*twist - 4*p.height);
+      p.load = pulse(0,.21,age);
+      p.impact = pulse(.94,1.11,age);
+      p.squash = .08*p.load + .06*p.impact;
+      p.ear += 20*twist + 6*Math.sin(35*age)*pulse(1.06,1.25,age);
+    } else if (s.kind === "chin") {
+      const rub = pulse(.31,.78,s.age) + pulse(.80,1.30,s.age);
+      p.noseDown = ease(.10,.38,s.age)*(1-ease(1.25,1.52,s.age))*release;
+      p.push = rub*release;
+      p.sniff = 2*Math.sin(32*s.age)*(1-ease(.18,.34,s.age));
+      p.ear -= 6*p.noseDown;
+    } else if (s.kind === "read") {
+      p.tilt = 4*Math.sin(2*t*Math.PI)*weight;
+      p.blink = Math.max(p.blink, ease(.48,.67,t)*(1-ease(.84,.97,t)));
     } else if (s.waking) {
       p.turn = { from: s.from, to: s.to, progress: t, air: 0, waking: true };
     } else if (s.kind === "turn") {

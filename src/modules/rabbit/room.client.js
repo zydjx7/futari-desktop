@@ -127,6 +127,7 @@ export async function mountRoom(dialog, signal, onName) {
     return res.status === 204 ? null : res.json();
   }
   function clock() {
+    if (!home) return;
     scene?.decorate(home?.placed || [], home?.atmosphere || "auto", Boolean(home?.inventory?.bed || home?.inventory?.toastbed || home?.inventory?.knitbed || home?.inventory?.lacebed), home?.satiety ?? 70, home?.shop);
   }
   async function applyScene() {
@@ -484,7 +485,8 @@ export async function mountRoom(dialog, signal, onName) {
         render();
         sheet.scrollTop = 0;
         sheet.focus({ preventScroll: true });
-      } else if (a === "to-shop") show("shop");
+      } else if (a === "binky" || a === "chin") { show(null); pick(a); }
+      else if (a === "to-shop") show("shop");
       else if (["buy", "feed", "place"].includes(a)) transact(a, id);
       else if (a === "switch-scene") choose(id);
       else if (a === "light") chooseLight(id);

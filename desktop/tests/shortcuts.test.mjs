@@ -36,3 +36,10 @@ test("focused windows handle Alt+Q/W once and leave other combinations alone", (
   assert.equal(prevented, 3);
   assert.deepEqual(calls, [["focused_shortcut", "toggle"], ["focused_shortcut", "switch"]]);
 });
+
+test("legacy albums save an airborne binky under leap", async () => {
+  const {savedPose} = await import("../ui/legacy-ui.js");
+  for (const old of [undefined,["leap","dig","groom2"]]) assert.equal(savedPose("binky",old),"leap");
+  assert.equal(savedPose("binky",["leap","binky"]),"binky");
+  assert.equal(savedPose("groom2",undefined),"groom");
+});

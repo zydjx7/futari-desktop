@@ -2,6 +2,7 @@
 #import <CoreMedia/CoreMedia.h>
 #import <AudioToolbox/AudioFormat.h>
 #import "sound_meter.h"
+#include <math.h>
 
 @interface FTLevelMonitor : NSObject <AVCaptureAudioDataOutputSampleBufferDelegate>
 @property (nonatomic) void (*notify)(int);

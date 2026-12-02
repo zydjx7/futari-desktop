@@ -29,6 +29,13 @@ jobs:
       - run: rustup update stable && rustup override set stable
       - run: node desktop/scripts/prepare.mjs
       - run: node --test desktop/tests/*.test.mjs
+      - name: Verify sRGB fur and translucent Christmas lights in WKWebView
+        run: |
+          python3 -m http.server 18764 --bind 127.0.0.1 --directory desktop/build/ui > "$RUNNER_TEMP/futari-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 10 --retry-connrefused --silent --fail http://127.0.0.1:18764/art/ > /dev/null
+          swift desktop/tests/webkit-color.swift
       - run: cargo test --target "$(rustc --print host-tuple)" --locked --release --features cloud-sync --manifest-path desktop/src-tauri/Cargo.toml
       - run: bash desktop/scripts/build-macos.sh --universal
       - name: Verify archived universal application

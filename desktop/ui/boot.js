@@ -53,6 +53,6 @@ try {
   if (!info.active) throw error;
   await invoke("ui_bundle_rollback", { version: info.active });
 }
-if (entry === "card" && navigator.platform.startsWith("Mac")) {
+if (entry === "card") {
   await import("./microphone.js");
 }

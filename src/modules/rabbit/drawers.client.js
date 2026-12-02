@@ -87,7 +87,7 @@ export function sheetContents({ tab, detail, opened, home, mail, more, busy, sce
         : prod.nourishment
           ? "喂给它"
           : prod.category === "wearable"
-            ? detail === "beehat" ? (placed ? "摘下收好" : "给它戴上") : (placed ? "脱下收好" : "给它穿上")
+            ? prod.slot !== "body" ? (placed ? "摘下收好" : "给它戴上") : (placed ? "脱下收好" : "给它穿上")
           : placed
             ? "收进小篮子"
             : desktop ? "摆到桌面" : prod.slot === "nest" ? "换上这个窝" : "摆进窝里";
@@ -129,6 +129,9 @@ export function sheetContents({ tab, detail, opened, home, mail, more, busy, sce
       empty.append(icon("basket"), el("p", "小篮子还空着。"), button("to-shop", "去小铺子"));
       nodes.append(empty);
     } else nodes.append(grid);
+    if (!desktop && tab === "bag") {
+      nodes.append(el("h4","小兔动作"), button("binky","开心扭身跳"), button("chin","蹭下巴"));
+    }
   } else if (tab === "scenes") {
     const grid = el("div", undefined, "scenery-cards");
     for (const [id, { title: label }] of Object.entries(packs)) {

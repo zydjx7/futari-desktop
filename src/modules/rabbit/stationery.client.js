@@ -9,7 +9,7 @@ export const icons = {
   basket: 7,
   store: 8
 };
-const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern", "bunnyhoodie", "beehat", "lacebed", "tent", "cage"];
+const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern", "bunnyhoodie", "beehat", "lacebed", "tent", "cage", "xmastree", "giftbox", "rockinghorse", "openbook", "gingerbread", "collar", "scarf", "headapple", "kiwitag", "glasses", "clover"];
 let goodsSheet;
 export function loadGoods() {
   if (!goodsSheet) {
@@ -20,6 +20,17 @@ export function loadGoods() {
   return goodsSheet;
 }
 export const stories = {
+  xmastree: "星星挂在最高的枝尖。天暗下来，松针间的小灯就一盏盏亮起来。",
+  giftbox: "白纸包裹压着格纹大盒，旁边的绿金小球碰一下就晃。",
+  rockinghorse: "奶油白的小木马摇了几下。它贴近木摇杆，偷偷蹭上自己的气味。",
+  openbook: "书页里藏着一片四叶草。它把两只前爪轻轻搭上去。",
+  gingerbread: "红领结下面点着两颗糖霜扣。嚼完最后一口，它高兴得想跳起来。",
+  collar: "黑皮带上的几颗银色小尖锥，在胸口的绒毛间闪着光。",
+  scarf: "细细的红线和白线交错，短流苏垂在胸前。",
+  headapple: "两只耳朵中间，稳稳顶着一颗带蒂的小红苹果。",
+  kiwitag: "额头上贴着一枚黄红色的水果签，金色的小太阳对你笑。",
+  glasses: "透过酒红镜框，小兔盯着书上的字，好像真的能读懂。",
+  clover: "一片嫩叶别在耳根，另一片顺着肩头的绒毛落下来。",
   bunnyhoodie: "软乎乎的奶白羊羔绒，连帽顶上还立着一对假兔耳。扣好胸口小粉结，只露出圆滚滚的焦糖脸颊。",
   beehat: "焦糖棕和鹅黄一针针钩出来的毛线小帽。两只真耳朵从耳洞探出来，头顶的小毛球跟着一晃一晃。",
   lacebed: "粉白格子裹着一圈软绵绵的蕾丝花边，垫着碎花小棉布。它把下巴搁在花边上，很快就能打起小呼噜。",
@@ -55,7 +66,7 @@ export function icon(name) {
   const ix = goods.indexOf(name);
   if (ix >= 0) {
     i.classList.add("goods-icon");
-    i.style.backgroundPosition = (ix % 4 * 100 / 3) + "% " + Math.floor(ix / 4) * 100 / 3 + "%";
+    i.style.backgroundPosition = (ix % 6 * 100 / 5) + "% " + Math.floor(ix / 6) * 100 / 4 + "%";
     return i;
   }
   const cell = icons[name];
@@ -67,8 +78,8 @@ export function paintIcon(c, sheet, name, x, y, size) {
   if (ix >= 0) {
     loadGoods();
     if (goodsSheet.naturalWidth) {
-      const side = goodsSheet.naturalWidth / 4;
-      c.drawImage(goodsSheet, ix % 4 * side, Math.floor(ix / 4) * side, side, side, x-size/2, y-size/2, size, size);
+      const side = goodsSheet.naturalWidth / 6;
+      c.drawImage(goodsSheet, ix % 6 * side, Math.floor(ix / 6) * side, side, side, x-size/2, y-size/2, size, size);
     }
     return;
   }
@@ -136,12 +147,16 @@ export function paintWillow(c, sheet, ball) {
   c.restore();
 }
 
-export const furnishingSize = {toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38};
-export const isWearable = id => id === "bunnyhoodie" || id === "beehat";
+export const furnishingSize = {toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38, xmastree:.34, giftbox:.13, rockinghorse:.20, openbook:.20};
+export const isWearable = id => ["bunnyhoodie","beehat","scarf","collar","headapple","kiwitag","clover","glasses"].includes(id);
 export function furnitureTask(id, visit, random = Math.random) {
   if (["bed","lacebed","toastbed","knitbed","mat"].includes(id) && random() < .25)
     return {key:"dig", follow:visit % 2 ? "sploot" : "loaf"};
   switch(id) {
+    case "xmastree": return random()<.18 ? "binky" : visit%2 ? "chin" : "sniff";
+    case "giftbox": return random()<.14 ? "binky" : {key:"sniff",follow:"dig"};
+    case "rockinghorse": return visit%2 ? "chin" : "tilt";
+    case "openbook": return visit%3===2 ? "chin" : "read";
     case "toastbed": return visit % 4 === 3 ? "sploot" : "loaf";
     case "knitbed": return visit % 2 ? "flop" : "loaf";
     case "bed":
@@ -154,6 +169,48 @@ export function furnitureTask(id, visit, random = Math.random) {
     case "teaset": return "stand";
     case "lantern": return visit%2?"peek":"loaf";
   }
+}
+// Solve the floor pivot from the painted edge, including perspective on snow.
+export function furnishingTrip(o, task, life, pack, width, height, puppet) {
+  if (!o || !width || !height) return null;
+  const center = (o.x+o.w*.5)/width;
+  const read = task === "read";
+  const dir = center < .24 ? -1 : center > .76 ? 1 : life.x < center ? 1 : -1;
+  const target = o.name === "xmastree" ? .28 : o.name === "rockinghorse" ? .33 : .39;
+  const edgeX = o.x + o.w*(read ? .50 : .50-dir*target);
+  const edgeY = o.y + o.h*(read ? .53 : o.name === "openbook" ? .66 : .80);
+  let x = center, y = o.base/height;
+  const tip = read ? {x:-5,y:0} : puppet.landmark("nose",{view:"side",dir},
+    {...life.pose(),action:"chin",phase:.5,twist:0,breath:0,sniff:0,push:.65},"noseLow");
+  for (let i=0;i<5;i++) {
+    const scale = pack.size(width,height,x,y)/220;
+    x = Math.min(.93,Math.max(.07,(edgeX-tip.x*scale)/width));
+    y = Math.min(.952,Math.max(pack.floor(x),(edgeY-(tip.y+(read?0:4))*scale)/height));
+  }
+  const after = typeof task === "string" ? {key:task,dir} : {...task,dir};
+  return {key:"go",x,y,after};
+}
+
+// A refresh or switching scenery may repeat the same snapshot. React to additions
+// only; a removed item can be placed again until it has actually been visited.
+export function placementVisits() {
+  let previous;
+  const waiting = new Set(), seen = new Set();
+  return {
+    update(placed) {
+      const next = new Set(placed.filter(id => !isWearable(id)));
+      for (const id of waiting) if (!next.has(id)) waiting.delete(id);
+      if (previous) for (const id of next)
+        if (!previous.has(id) && !seen.has(id)) waiting.add(id);
+      previous = next;
+    },
+    take(things) {
+      for (const id of waiting) {
+        const o = things.find(o => o.name === id);
+        if (o) { waiting.delete(id); seen.add(id); return o; }
+      }
+    }
+  };
 }
 export function shelterTrip(things,visit,width,height) {
   const shelters = things.filter(o => o.name === "tent" || o.name === "cage");
@@ -203,13 +260,29 @@ export function drawTentRim(c,sheet,things,x,y,light) {
   paintIcon(c,sheet,o.name,.5,.5,1);
   c.restore();
 }
-export function snackTask(id){
+export function snackTask(id, random = Math.random){
+  if ((id === "gingerbread" && random() < .75) ||
+      (["strawberry","apple"].includes(id) && random() < .35)) return {key:"eat",follow:"binky"};
   if(id==="dandelion") return {key:"sniff", follow:"eat"};
   return {key:"eat",follow:id==="strawberry"?(Math.random()<.5?"groom":"groom2"):id==="apple"?"apple-heart":null};
 }
+const groundInk = {xmastree:[.476,.27],giftbox:[.452,.37],rockinghorse:[.445,.41],openbook:[.309,.44]};
 export function drawFurnishing(c, sheet, o, clock, light) {
   const {name,w,h}=o, age=clock-(o.touched??-10), swing=age<2?Math.exp(-2*age)*Math.sin(12*age):0;
   c.save();c.translate(o.x+w/2,o.y+h/2);
+  if (groundInk[name]) {
+    const [base,span] = groundInk[name];
+    c.save(); c.translate(0,h*base); c.scale(w*span,h*.042);
+    const shade = c.createRadialGradient(0,0,0,0,0,1);
+    shade.addColorStop(0,"rgba(85,58,45,.2)"); shade.addColorStop(1,"rgba(85,58,45,0)");
+    c.fillStyle=shade; c.fillRect(-1,-1,2,2); c.restore();
+  }
+  if (name === "rockinghorse" || name === "xmastree") {
+    c.translate(0,.43*h);
+    c.rotate(swing * (name === "rockinghorse" ? .19 : .025));
+    c.translate(0,-.43*h);
+  }
+  if (name === "giftbox") c.translate(w*.032*swing,0);
   if(name==="applewood") c.rotate(swing*.09);
   if(name==="bell" && swing){
     // Keep the wooden stand fixed. Only the string and suspended brass bell swing.
@@ -227,7 +300,27 @@ export function drawFurnishing(c, sheet, o, clock, light) {
     const t=clock%2/2;c.strokeStyle="rgba(248,227,195,"+(.34*Math.sin(t*Math.PI))+")";c.beginPath();
     c.moveTo(-w*.16,-h*(.22+t*.1));c.quadraticCurveTo(-w*.10,-h*.4,-w*(.16+.02*Math.sin(clock)),-h*(.4+t*.14));c.stroke();
   }
-  if((name==="lantern" || name==="cage") && light!=="day"){
+  if (name === "giftbox" && age < 1.5) {
+    c.save();
+    c.fillStyle = "#ecc072";
+    c.globalAlpha *= Math.sin(Math.PI*age/1.5);
+    for (let i=0;i<5;i++) {
+      c.save(); c.translate((i-2)*w*(.10+.07*age), -h*(.32+.3*age+.06*Math.sin(i*8)));
+      c.scale(w*.034,w*.034); c.beginPath();
+      c.moveTo(0,-1.3); c.quadraticCurveTo(.14,-.18,1,0); c.quadraticCurveTo(.14,.18,0,1.3);
+      c.quadraticCurveTo(-.14,.18,-1,0); c.quadraticCurveTo(-.14,-.18,0,-1.3); c.fill(); c.restore();
+    }
+    c.restore();
+  }
+  if (name === "xmastree" && light !== "day") {
+    for (const [x,y,i] of [[0,-.29,0],[-.09,-.14,1],[.13,-.08,2],[-.21,.14,3],[.05,.24,4],[.22,.27,5]]) {
+      const radius = w*(.043+.015*Math.sin(clock*1.65+i));
+      const glow = c.createRadialGradient(x*w,y*h,0,x*w,y*h,radius);
+      glow.addColorStop(0,"#fff3bfe8"); glow.addColorStop(.25,"#ffda8580"); glow.addColorStop(1,"#ffd37900");
+      c.fillStyle=glow; c.fillRect(x*w-radius,y*h-radius,2*radius,2*radius);
+    }
+  }
+  if((name==="lantern" || name==="cage" || name==="xmastree") && light!=="day"){
     if(name==="cage") c.translate(-w*.20,-h*.04);
     const glow=c.createRadialGradient(0,0,0,0,0,w*(name==="cage" ? .39 : .76));
     glow.addColorStop(0,"rgba(255,195,99,"+((name==="cage" ? .43 : .23)+.14*Math.abs(swing))+")");glow.addColorStop(1,"rgba(255,207,123,0)");

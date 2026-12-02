@@ -152,6 +152,15 @@ pub struct Product {
     #[serde(default)]
     pub slot: Option<String>,
 }
+fn slots_conflict(a: Option<&str>, b: Option<&str>) -> bool {
+    a.is_some() && (a == b || matches!((a, b),
+        (Some("body"), Some("head" | "neck")) | (Some("head" | "neck"), Some("body"))))
+}
+
+pub fn has_furnishings(items: &[ItemId], products: &BTreeMap<ItemId, Product>) -> bool {
+    items.iter().any(|id| products.get(id).is_some_and(|p| p.category.as_deref() != Some("wearable")))
+}
+
 pub fn catalog() -> BTreeMap<ItemId, Product> {
     load_catalog(crate::updater::active_file("catalog.json").as_deref())
 }
@@ -425,8 +434,7 @@ impl Store {
                         s.placed.retain(|other| {
                             other != &i
                                 && !(a.placed.unwrap_or(true)
-                                    && p.slot.is_some()
-                                    && catalog.get(other).is_some_and(|v| v.slot == p.slot))
+                                    && catalog.get(other).is_some_and(|v| slots_conflict(p.slot.as_deref(), v.slot.as_deref())))
                         });
                         if a.placed.unwrap_or(true) {
                             s.placed.push(i);
@@ -563,6 +571,32 @@ mod tests {
             );
         }
         assert!(serde_json::from_str::<ItemId>(r#""../bad""#).is_err());
+    }
+    #[test]
+    fn layered_wardrobe_persists_without_a_furniture_layer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path(), 0).unwrap();
+        let products = catalog();
+        for id in ["scarf","collar","beehat","clover","kiwitag","headapple","glasses","bunnyhoodie","openbook"] {
+            store.disk.rabbit.stock.insert(ItemId(id.into()), 1);
+        }
+        store.disk.rabbit.placed.clear();
+        for (id, expected) in [
+            ("scarf", vec!["scarf"]), ("headapple", vec!["scarf","headapple"]),
+            ("glasses", vec!["scarf","headapple","glasses"]), ("kiwitag", vec!["scarf","glasses","kiwitag"]),
+            ("collar", vec!["glasses","kiwitag","collar"]), ("bunnyhoodie", vec!["glasses","bunnyhoodie"]),
+            ("clover", vec!["glasses","clover"]), ("beehat", vec!["glasses","beehat"]),
+            ("scarf", vec!["glasses","beehat","scarf"]),
+            ("openbook", vec!["glasses","beehat","scarf","openbook"]),
+        ] {
+            store.act(&Action { kind:Act::Place, item:Some(ItemId(id.into())),
+                request_id:Uuid::new_v4(), placed:Some(true), letter:None }, 100).unwrap();
+            let ids: Vec<_> = store.placed().iter().map(|i| i.0.as_str()).collect();
+            assert_eq!(ids, expected);
+            assert_eq!(has_furnishings(store.placed(), &products), id == "openbook");
+        }
+        drop(store);
+        assert_eq!(Store::open(dir.path(), 0).unwrap().placed().len(), 4);
     }
     #[test]
     fn restart_retry_and_cap() {
