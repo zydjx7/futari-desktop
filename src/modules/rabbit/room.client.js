@@ -128,7 +128,7 @@ export async function mountRoom(dialog, signal, onName) {
   }
   function clock() {
     if (!home) return;
-    scene?.decorate(home?.placed || [], home?.atmosphere || "auto", Boolean(home?.inventory?.bed || home?.inventory?.toastbed || home?.inventory?.knitbed || home?.inventory?.lacebed), home?.satiety ?? 70, home?.shop);
+    scene?.decorate(home?.placed || [], home?.atmosphere || "auto", Boolean(home?.inventory?.bed || home?.inventory?.toastbed || home?.inventory?.knitbed || home?.inventory?.lacebed || home?.inventory?.earbed), home?.satiety ?? 70, home?.shop);
   }
   async function applyScene() {
     if (!scene || !home || wanted === home.scene) return;

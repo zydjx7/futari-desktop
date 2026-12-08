@@ -35,10 +35,15 @@ try {
             catch [IO.IOException], [UnauthorizedAccessException] { Write-Verbose '运行中的上一版映像保留在 build 目录。' }
         }
     } finally { if ([IO.File]::Exists($newExe)) { [IO.File]::Delete($newExe) } }
-    $sceneDest=Join-Path $release 'scenes/snow-forest'
-    [IO.Directory]::CreateDirectory($sceneDest) | Out-Null
-    foreach ($part in 'bg.webp','fg.webp','scene.json') {
-        Copy-Item -LiteralPath (Join-Path $desktopRoot "scenes/snow-forest/$part") -Destination (Join-Path $sceneDest $part) -Force
+    foreach ($scene in 'snow-forest','sunlit-study') {
+        $sceneDest = Join-Path $release "scenes/$scene"
+        [IO.Directory]::CreateDirectory($sceneDest) | Out-Null
+        foreach ($part in 'bg.webp','fg.webp','bg-dusk.webp','fg-dusk.webp','scene.json') {
+            $srcPart = Join-Path $desktopRoot "scenes/$scene/$part"
+            if (Test-Path -LiteralPath $srcPart) {
+                Copy-Item -LiteralPath $srcPart -Destination (Join-Path $sceneDest $part) -Force
+            }
+        }
     }
     Copy-Item -LiteralPath (Join-Path $desktopRoot '使用说明.txt') -Destination $release -Force
     if (!$SkipArchive) {
@@ -49,7 +54,7 @@ try {
         $stream=[IO.File]::Open($zip,[IO.FileMode]::Create)
         try {
             $archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)
-            try {foreach($entry in 'FUTARI Desktop.exe','使用说明.txt','scenes/snow-forest/bg.webp','scenes/snow-forest/fg.webp','scenes/snow-forest/scene.json'){
+            try {foreach($entry in 'FUTARI Desktop.exe','使用说明.txt','scenes/snow-forest/bg.webp','scenes/snow-forest/fg.webp','scenes/snow-forest/scene.json','scenes/sunlit-study/bg.webp','scenes/sunlit-study/fg.webp','scenes/sunlit-study/bg-dusk.webp','scenes/sunlit-study/fg-dusk.webp','scenes/sunlit-study/scene.json'){
                 [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,(Join-Path $release $entry),"FUTARI Desktop/$entry",[IO.Compression.CompressionLevel]::Optimal) | Out-Null
             }} finally { $archive.Dispose() }
         } finally { $stream.Dispose() }

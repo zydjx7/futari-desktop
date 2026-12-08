@@ -34,12 +34,16 @@ done
 package="$scratch/package"
 app="$package/FUTARI Desktop.app"
 contents="$app/Contents"
-mkdir -p "$contents/MacOS" "$contents/Resources/scenes/snow-forest"
+mkdir -p "$contents/MacOS" "$contents/Resources/scenes/snow-forest" "$contents/Resources/scenes/sunlit-study"
 exe="$contents/MacOS/futari-desktop"
 if (( ${#bins[@]} == 2 )); then lipo -create "${bins[@]}" -output "$exe"; else cp "${bins[0]}" "$exe"; fi
 chmod 755 "$exe"
 cp "$icons/icon.icns" "$contents/Resources/"
-for part in bg.webp fg.webp scene.json; do cp "desktop/scenes/snow-forest/$part" "$contents/Resources/scenes/snow-forest/"; done
+for scene in snow-forest sunlit-study; do
+  for part in bg.webp fg.webp bg-dusk.webp fg-dusk.webp scene.json; do
+    [[ -f "desktop/scenes/$scene/$part" ]] && cp "desktop/scenes/$scene/$part" "$contents/Resources/scenes/$scene/"
+  done
+done
 cp desktop/src-tauri/Info.plist "$contents/Info.plist"
 version="$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")"
 plutil -replace CFBundleShortVersionString -string "$version" "$contents/Info.plist"

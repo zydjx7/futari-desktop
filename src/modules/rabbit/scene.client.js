@@ -150,7 +150,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
     things = [];
     const unit = Math.min(w, h * 1.45) * pack.propScale;
     for (const [anchor, [x, z]] of Object.entries(pack.props)) {
-      const name = anchor === "bed" ? (decoration.placed.find(id=>["toastbed","knitbed","lacebed"].includes(id)) || "bed")
+      const name = anchor === "bed" ? (decoration.placed.find(id=>["toastbed","knitbed","lacebed","earbed"].includes(id)) || "bed")
         : anchor === "lamp" && decoration.placed.includes("lantern") ? "lantern" : anchor;
       if (name !== "lamp" && !decoration.placed.includes(name)) continue;
       if (name === "lamp" && decoration.light !== "night") continue;
@@ -172,7 +172,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
       if (name === "ball" && w) ballX = clamp(ballX ?? x, ...ballRange(width, z));
       things.push({
         name,
-        z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
+        z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed","earbed"].includes(name) ? z - 0.155 : z,
         x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
         y: bottom - height,
         w: width,
@@ -228,7 +228,7 @@ export async function createScene(canvas, signal, onPick, onFrame) {
     if (obj) life.issue(approach(obj,"chin"));
   }
   life.habitat = (routes = true) => {
-    const bed = things.find((o) => ["bed","toastbed","knitbed","lacebed"].includes(o.name));
+    const bed = things.find((o) => ["bed","toastbed","knitbed","lacebed","earbed"].includes(o.name));
     const mat = things.find(o => o.name === "mat");
     const quiet = things.find(o => ["teaset", "lamp", "lantern"].includes(o.name));
     const log = things.find(o => o.name === "tunnel");

@@ -195,6 +195,20 @@ function drawPart(c,part,probe) {
     probe.hit ||= pixels.data[4*(iy*pixels.width+ix)+3]>45;
 }
 
+function preserveFur(rgba,w,h,strength) {
+  const src=new Uint8ClampedArray(rgba);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const o=4*(y*w+x);
+    if(src[o+3]<245 || src[o-1]<245 || src[o+7]<245 || src[o-4*w+3]<245 || src[o+4*w+3]<245)continue;
+    for(let c=0;c<3;c++){
+      const avg=(src[o-4+c]+src[o+4+c]+src[o-4*w+c]+src[o+4*w+c])*.25;
+      const d=src[o+c]-avg;
+      if(Math.abs(d)>18)continue;
+      rgba[o+c]=Math.max(0,Math.min(255,src[o+c]+d*strength));
+    }
+  }
+}
+
 export class SideWashPaint {
   constructor(puppet,key) {
     const [sx,sy,w,h]=puppet.parts[key], hood=key==="coatSide";
@@ -207,10 +221,15 @@ export class SideWashPaint {
       original.data.set(edges.subarray(i+3,i+6),offset);
     }
     for(const name of ["body","near","far","lid","skin"])this[name]=cut(original,rig[name]);
+    if(!hood){
+      preserveFur(this.near.pixels.data,this.near.pixels.width,this.near.pixels.height,.75);
+      preserveFur(this.far.pixels.data,this.far.pixels.width,this.far.pixels.height,.75);
+    }
     const cropped=this.body;
     ctx.clearRect(0,0,w,h);
     ctx.drawImage(cropped.canvas,cropped.x,cropped.y);
     const input=ctx.getImageData(0,0,w,h).data;
+    if(!hood)preserveFur(input,w,h,.75);
     // Interpolate linear coverage and premultiplied pigment at soft fur tips.
     for(let i=0;i<input.length;i+=4){
       const a=input[i+3]/255;
@@ -290,10 +309,12 @@ export class SideWashPaint {
     // Compress the original eye pigment towards the curved lash on clean fur.
     // No opacity crossfade of the open eye. All pixels then enter inverse().
     for(let ix=0;ix<w;ix++){
-      const u=(x+ix-ex)/radius, axis=ey-y+2.1-2.5*u*u-.65*u;
+      const u=Math.max(-1,Math.min(1,(x+ix-(ex+radius*.12))/radius));
+      const axis=ey-y+radius*(.065-.095*u-.142*(1-u*u));
       for(let iy=0;iy<pixels.height;iy++){
         const i=4*(iy*w+ix);
         if(!skin[i+3])continue;
+        const cov=skin[i+3]/255;
         const v=slit>0 ? axis+(iy-axis)/slit : -1;
         const row=Math.floor(v),f=v-row,p=4*(row*w+ix),q=p+4*w;
         const o=4*((iy+y)*this.w+ix+x);
@@ -301,7 +322,8 @@ export class SideWashPaint {
           let ink=0;
           if(row>=0 && row<pixels.height && skin[p+3])ink+=(1-f)*(open[p+c]-skin[p+c]);
           if(row+1>=0 && row+1<pixels.height && skin[q+3])ink+=f*(open[q+c]-skin[q+c]);
-          this.source[o+c]=mix(skin[i+c],lid[i+c],lash)+ink*Math.min(1,slit*12);
+          const next=mix(skin[i+c],lid[i+c],lash)+ink*Math.min(1,slit*12);
+          this.source[o+c]=mix(open[i+c],next,cov);
         }
       }
     }

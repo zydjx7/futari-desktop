@@ -106,6 +106,13 @@
     "category": "wearable",
     "slot": "head"
   },
+  "earbed": {
+    "name": "桃绒兔耳窝",
+    "price": 0,
+    "nourishment": 0,
+    "category": "decor",
+    "slot": "nest"
+  },
   "lacebed": {
     "name": "蕾丝格子软窝",
     "price": 20,

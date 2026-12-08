@@ -96,7 +96,7 @@ export async function createSnow(texture, signal) {
         case 5:
           return { key: "go", x: 0.66, y: 0.775, gait: "hop", after: "loaf" };
         case 6:
-          return { key: Math.random()<.5 ? "groom" : "groom2" };
+          return { key: "groom2" };
         default:
           return {
             key: "go",

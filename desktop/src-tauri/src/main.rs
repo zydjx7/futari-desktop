@@ -478,7 +478,12 @@ fn event(app: &AppHandle, e: NativeEvent) {
             }
         }
         NativeEvent::Card(x, y) => {
-            let _ = show_card(app, Some((x, y)), CardOpen::default());
+            let d = a.core().display;
+            if updater::active_file("stage.js").is_some() {
+                let _ = show_card(app,Some((x,y)),CardOpen::default());
+            } else {
+                let _ = app.emit_to("stage", "stage-context", [x - d.screen.x, y - d.screen.y, x, y]);
+            }
         }
         NativeEvent::Ground(x, y) => {
             let c = a.core();
@@ -647,6 +652,7 @@ enum Setting {
     Mode(Mode),
     WallpaperAboveIcons(bool),
     AutoRest(bool),
+    SleepNest(Option<String>),
     RabbitScale(u16),
     FurnishingScale { item: store::ItemId, percent: u16 },
     Patrol(Patrol),
@@ -675,6 +681,7 @@ fn set_option(app: AppHandle, option: Setting) -> Result<()> {
             }
             a.core().store.configure(|s| s.furnishings.entry(item).or_default().scale = Some(percent))?;
         }
+        Setting::SleepNest(id) => a.core().store.configure(|s| s.sleep_nest = id)?,
         Setting::AutoRest(v) => a.core().store.configure(|s| s.auto_rest = v)?,
         Setting::Close => {
             close_card(&app);
@@ -713,7 +720,7 @@ fn set_option(app: AppHandle, option: Setting) -> Result<()> {
         }
         Setting::Gesture(key) => {
             const ALLOWED: &[&str] = &[
-                "pet", "stand", "alert", "groom", "groom2", "dig", "chin", "binky", "tilt", "sniff", "listen",
+                "pet", "stand", "alert", "bellynap", "roundnap", "groom2", "dig", "chin", "binky", "tilt", "sniff", "listen",
                 "peek", "back", "loaf", "sploot", "flop", "stretch",
                 "tunnel", "ball", "bed", "bowl",
             ];
@@ -894,8 +901,8 @@ fn exit_stage_mode(app: AppHandle, mode: String) -> Result<()> {
     Ok(())
 }
 #[tauri::command]
-fn open_card(app: AppHandle, tab: Option<String>, notice: Option<String>) -> Result<()> {
-    show_card(&app, None, CardOpen { tab, notice })
+fn open_card(app: AppHandle, tab: Option<String>, notice: Option<String>, anchor: Option<(i32,i32)>) -> Result<()> {
+    show_card(&app, anchor, CardOpen { tab, notice })
 }
 #[derive(Clone, Serialize)]
 struct FoodDragEvent {

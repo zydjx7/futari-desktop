@@ -6,10 +6,10 @@
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Windows 0.2.12 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.12/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.2.12 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.12/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| Windows x64 | [Windows 0.2.13 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.13/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
+| macOS 12 及以上 | [macOS 0.2.13 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.13/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-桌宠壳 0.2.12 配套签名热更新 2026.12.02.2。冬日新增 11 件道具、四槽位叠穿、Binky 开心扭身跳和蹭下巴。两端均支持默认关闭的纯本机麦克风声音互动。0.2.8 起的云端模式、macOS 0.2.9 起和 Windows 0.2.11 起的本机模式可在手账检查更新。原生本机叠穿、Windows 麦克风和 Binky 拍立得标签需要 0.2.12 安装包。
+桌宠壳 0.2.13 配套签名热更新 2026.12.08.1。冬日新增 11 件道具、四槽位叠穿、Binky 开心扭身跳和蹭下巴。两端均支持默认关闭的纯本机麦克风声音互动。0.2.8 起的云端模式、macOS 0.2.9 起和 Windows 0.2.11 起的本机模式可在手账检查更新。原生本机叠穿、Windows 麦克风和 Binky 拍立得标签需要 0.2.13 安装包。
 
 ## 桌面操作
 

@@ -16,6 +16,8 @@ const durations = {
   listen: 2.10,
   sniff: 2.3,
   stand: 3.50,
+  bellynap: 55,
+  roundnap: 55,
   groom: groomDuration,
   groom2: washDuration,
   dig: digDuration,
@@ -247,7 +249,7 @@ export class RabbitLife {
     let route = this.pack.wander(this.autoIndex++, this.x);
     if (sleep.has(route.key)) route = { key: "sniff" };
     if (sleep.has(route.after) || route.after === "rest") route = { ...route, after: "sniff" };
-    this.begin(pick([route, { key: pick(["groom","groom2"]) }, { key:"dig" }, { key: "stand" }, { key: "tilt" },
+    this.begin(pick([route, { key: "groom2" }, { key:"dig" }, { key: "stand" }, { key: "tilt" },
       env.book, env.shelter, env.ball, env.tunnel, env.applewood, env.bowl].filter(Boolean)));
   }
   update(dt) {
@@ -280,7 +282,7 @@ export class RabbitLife {
       this.state = {kind:"turn", from:this.face, to:{view:"side",dir:-1}, waking:true, melt, age:0, duration:0.48};
     } else {
       this.state = {kind:"stretch", fromRest:s.kind, age:0, duration:durations.stretch};
-      if (s.kind === "flop" && Math.random() < .75) this.follow = pick(["groom","groom2"]);
+      if (s.kind === "flop" && Math.random() < .75) this.follow = "groom2";
     }
   }
   advance(dt) {
@@ -343,7 +345,7 @@ export class RabbitLife {
       this.begin({ key: "flop", autoRest: true });
     else if (s.kind === "savor" && s.strokes >= 2 && this.calm >= .65 && Math.random() < .80)
       this.begin({ key: "loaf" });
-    else if (s.kind === "landed" && Math.random() < .50) this.begin({ key: pick(["groom","groom2"]) });
+    else if (s.kind === "landed" && Math.random() < .50) this.begin({ key: "groom2" });
     else if (this.follow === "apple-heart") {this.earAt=this.appleHeartAt=this.clock;this.stay();}
     else if (this.follow) this.begin({key:this.follow});
     else if (s.kind === "nudge") this.begin({ key: "tilt" });

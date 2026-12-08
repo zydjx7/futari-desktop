@@ -33,6 +33,7 @@ export const shop = {
   teaset: { name: "下午茶小木墩", price: 24, nourishment: 0, category: "decor" },
   bunnyhoodie: { name: "兔耳连帽绒衣", price: 22, nourishment: 0, category: "wearable", slot: "body" },
   beehat: { name: "小胖蜂针织帽", price: 16, nourishment: 0, category: "wearable", slot: "head" },
+  earbed: { name: "桃绒兔耳窝", price: 0, nourishment: 0, category: "decor", slot: "nest" },
   lacebed: { name: "蕾丝格子软窝", price: 20, nourishment: 0, category: "decor", slot: "nest" },
   tent: { name: "户外折叠小帐篷", price: 28, nourishment: 0, category: "decor" },
   cage: { name: "暖灯小兔笼", price: 36, nourishment: 0, category: "decor" },

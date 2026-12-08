@@ -57,6 +57,8 @@ const [atlas, icons, limbs, paperTex, extensionImage, accessoriesImage] = await 
   ),
 );
 
+const napArt = Object.fromEntries(await Promise.all(["roundnap","bellynap"].map(async id =>
+  [id, await image(new URL("./art/"+id+".webp", import.meta.url).href)])));
 await loadGoods().decode();
 
 const publishFurniture = furnitureChannel(message => { if (message === "ready") sendFurniture(); });
@@ -307,7 +309,7 @@ async function refreshSatiety() {
   } catch { /* Keep the last room reading while offline. */ }
 }
 
-const isNest = name => ["bed","toastbed","knitbed","lacebed"].includes(name);
+const isNest = name => ["bed","toastbed","knitbed","lacebed","earbed"].includes(name);
 
 const visits = placementVisits();
 function approach(obj, task) {
@@ -366,7 +368,7 @@ function layout() {
   const area = workMetrics(view,w,h);
   const cameraLayout = view.camera && !isMac;
   for (const [anchor, [defaultX, defaultZ]] of Object.entries(scene.props || {})) {
-    const name = anchor === "bed" ? (placed.find(id=>["toastbed","knitbed","lacebed"].includes(id)) || "bed")
+    const name = anchor === "bed" ? (placed.find(id=>["toastbed","knitbed","lacebed","earbed"].includes(id)) || "bed")
         : anchor === "lamp" && placed.includes("lantern") ? "lantern" : anchor;
       if ((name !== "lamp" || scene.id === "desktop") && !placed.includes(name)) continue;
       if (name === "lamp" && currentLight !== "night") continue;
@@ -413,7 +415,7 @@ function layout() {
     }
     things.push({
       name,
-      z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed"].includes(name) ? z - 0.155 : z,
+      z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed","earbed"].includes(name) ? z - 0.155 : z,
       x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
       y: bottom - height,
       w: width,
@@ -683,7 +685,7 @@ function act(key, item, atBowl = false) {
     if (!nest) return false;
     const dest = nestDestination(nest, innerWidth, innerHeight);
     const visit = bedVisits++;
-    const rest = furnitureTask(key,visit);
+    const rest = key === "earbed" ? (visit % 2 ? "roundnap" : "bellynap") : furnitureTask(key,visit);
     life.go(dest.x, dest.y, rest);
     play();
     return true;
@@ -1194,6 +1196,7 @@ async function apply(v) {
   }
 }
 
+let sleepingNest = null;
 function tick(t) {
   frame = 0;
   if (!view?.visible || view.selecting) return;
@@ -1212,7 +1215,20 @@ function tick(t) {
       hoverAt = life.clock;
       act("stand");
     }
-    visitNewFurnishing();
+    const nest = things.find(o => isNest(o.name) && o.name === view.settings.sleep_nest);
+    if (!nest && sleepingNest) life.stay();
+    sleepingNest = nest?.name;
+    if (nest) {
+      const dest = nestDestination(nest,innerWidth,innerHeight);
+      const kinds = ["bellynap","roundnap"];
+      if (!kinds.includes(life.state.kind) || life.state.release != null || life.state.age >= 75) {
+        const next = life.state.kind === "bellynap" ? "roundnap" : "bellynap";
+        life.stay();
+        life.state = {kind:next, age:0, duration:80, settled:true};
+      }
+      life.x = dest.x;
+      life.y = dest.y;
+    } else visitNewFurnishing();
     life.update(previous ? Math.min((t - previous) / 1000, 0.12) : 0);
     previous = t;
     draw(t);
@@ -1314,7 +1330,23 @@ function draw(t) {
   if (puppet.blendScale !== (side < 135 ? 0.5 : 1.25))
     puppet.setCompact(side < 135);
 
-  if (scene && wash?.night) {
+  if (napArt[p.action]) {
+    const im = napArt[p.action];
+    const cave = things.find(o => o.name === "earbed" && propAt(x, ground, o));
+    const width = cave
+      ? Math.min(side, cave.w * 0.46, cave.h * 0.48 * im.width / im.height)
+      : side * 0.9;
+    const height = width * im.height / im.width * (1 + 0.012 * p.breath);
+    const lift = cave && p.action === "roundnap" ? cave.h * 0.015 : 0;
+    actor.drawImage(im, localX - width / 2, localY - lift - height * 0.955, width, height);
+    if (scene && wash?.night) {
+      actor.save();
+      actor.globalCompositeOperation = "source-atop";
+      actor.fillStyle = "rgba(22,28,48,0.15)";
+      actor.fillRect(0, 0, extent, extent);
+      actor.restore();
+    }
+  } else if (scene && wash?.night) {
     paintNightFigure ??= nightFigure();
     paintNightFigure(
       actor,
@@ -1414,7 +1446,7 @@ function draw(t) {
   if (composed) {
     for (const o of layers) if (o.z > z) groundThing(terrain, o);
     if (view.camera || !view.wallActive) scene.after?.(terrain, w, h, life.clock);
-    if (!scene.transparent && !wash?.night) {
+    if (!scene.transparent && !wash?.night && !(currentLight === "dusk" && scene.hasDusk)) {
       terrain.save();
       if (!view.camera && view.wallActive) terrain.globalCompositeOperation = "source-atop";
       wash?.paint();
@@ -1638,6 +1670,11 @@ await listen("desktop-ground", ({ payload: [px, py] }) => {
   const prop = separateFurniture() && [...things].reverse().find(o => propAt(x,y,o));
   if (prop) handlePick(prop.name,x,y);
   else if (view.playMode) handlePick(null,x,y);
+});
+
+await listen("stage-context", async ({payload:[px,py,x,y]}) => {
+  const nest = things.find(o => isNest(o.name) && propAt(px/devicePixelRatio,py/devicePixelRatio,o));
+  await invoke("open_card",{tab:nest ? "nest/"+nest.name : null, notice:null, anchor:[x,y]});
 });
 
 await listen("stage-click", ({ payload: [px, py] }) => {

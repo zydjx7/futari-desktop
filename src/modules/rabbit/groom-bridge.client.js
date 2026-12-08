@@ -617,8 +617,8 @@ export function bakeFoldStops(whole,back,down,spec){
 }
 
 export class GroomBridge {
-  constructor(rig,seatedSource,rubCoat,portraitPixels){
-    this.rig=rig;this.seatedSource=seatedSource;this.rubCoat=rubCoat;this.book=rig.extra.groom.bridges;this.cache=new Map();
+  constructor(rig,seatedSource,paintCoat,portraitPixels){
+    this.rig=rig;this.seatedSource=seatedSource;this.paintCoat=paintCoat;this.book=rig.extra.groom.bridges;this.cache=new Map();
     this.output=context();this.buffer=this.output.createImageData(size,size);
     this.flat=new Uint8ClampedArray(size*size*4);
     this.portraitPixels=portraitPixels;
@@ -681,11 +681,12 @@ export class GroomBridge {
       this.cache.set(index,result);return result;
     }
     const spec=this.book.poses[keys[index]],sheet=this.painting(index),whole=canvasPixels(sheet);
-    const coat=context();coat.drawImage(this.rubCoat(),0,0);
-    if(index===1)this.patch(coat,"open");
+    const coat=context();
+    if(index===1)this.paintCoat(coat,"open");
+    else this.paintCoat(coat);
     const result={whole,coat:{uv:coord(spec.coat.xy),pixels:canvasPixels(coat)}};
     if(index===1 && this.book.headTravel){
-      this.patch(coat,"liftTorso");
+      this.paintCoat(coat,"open","liftTorso");
       result.torso=canvasPixels(coat);
     }
     for(const name of ["left","right"]){
@@ -710,7 +711,7 @@ export class GroomBridge {
       layPalm(result.whole,result.right);layPalm(result.whole,result.left);
       if(index===4){
         result.upright=result.coat;
-        this.patch(coat,"earBacking");
+        this.paintCoat(coat,"earBacking");
         result.coat={uv:result.upright.uv,pixels:canvasPixels(coat)};
       }
     }

@@ -46,11 +46,12 @@ export function desktopSize(width, height, percent = 100) {
 
 // Rest just inside the raised front rim of the linen bed.
 export function nestRestFraction(name) {
+  if (name === "earbed") return 0.805;
   return name === "bed" ? 0.63 : 0.72;
 }
 
 export function nestDestination(nest, width, height) {
-  return { key: "go", x: (nest.x + nest.w / 2) / width, y: (nest.y + nest.h * nestRestFraction(nest.name)) / height };
+  return { key: "go", x: (nest.x + nest.w * (nest.name === "earbed" ? 0.39 : 0.5)) / width, y: (nest.y + nest.h * nestRestFraction(nest.name)) / height };
 }
 
 export function field(view, width, height, ratio) {

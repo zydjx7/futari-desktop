@@ -453,7 +453,7 @@ class Puppet {
       if (p.twist && (key === "hopAir" || key === "coatAir")) {
         this.airborne(c,key,g,p.twist);
       } else this.part(c,key,g.left,g.top,g.w,g.h);
-      const lids=this.extra.frames[key].lids;
+      const lids=this.extra.frames[key]?.lids;
       if(lids && p.blink>0 && !this.probe){
         c.globalAlpha*=p.blink;
         for(const [name,x,y,w,h] of lids) c.drawImage(this.extra.extensionImage,...this.extra.extension.wear[name],
@@ -885,6 +885,25 @@ class Puppet {
     if (view === 2) {
       if (this.wear!=="bunnyhoodie") c.scale(1-.04*p.rear,1+.009*p.breath+.045*p.rear);
       crown = [6*p.peek,-164]; neck = [6*p.peek,-109]; shoulder = [35,-85];
+    } else if (p.action==="stand" && face.view==="front" && forceKey===undefined && this.wear!=="bunnyhoodie") {
+      // Interpolate both ends of each fitting on the same rise clock as the fur.
+      // The half-rise uses the common wash plate, with its own seated jaw height.
+      const fitting=(cel)=>{
+        if(!cel)return [eye,crown,neck,shoulder,eyeWidth,neckWidth];
+        const g=this.geometry(cel,face,p),half=cel==="standHalf";
+        const f=half?fittings.wash:fittings.stand;
+        const at=(u,v)=>{
+          const y=g.top+v*g.h;
+          return [g.left+u*g.w+g.lean*y,g.sy*y];
+        };
+        return [at(f[1],f[2]),at(f[5],f[6]),at(f[7],half ? .61 : f[8]),
+          at(half ? .62 : .59,half ? .60 : .55),f[3]*g.w,f[9]*g.w];
+      };
+      const left=fitting(from),right=fitting(to),lerp=(u,v)=>u+(v-u)*mix;
+      [eye,crown,neck,shoulder]=left.slice(0,4).map((point,i)=>point.map((value,k)=>lerp(value,right[i][k])));
+      eyeWidth=lerp(left[4],right[4]);neckWidth=lerp(left[5],right[5]);
+      cheek=cheeks.stand.map(([x,y])=>[eye[0]+(x/100-.421)*eyeWidth/.69,
+        eye[1]+(y/100-.28)*(neck[1]-eye[1])/(.51-.28)]);
     } else if (key) {
       const g = this.geometry(key,face,p);
       c.transform(g.mirror*g.sx,0,g.mirror*g.lean,g.sy,g.mirror*g.dx,0);
@@ -965,7 +984,8 @@ class Puppet {
     if (layer !== "head") {
       const id=this.accessories.find(item=>item==="collar" || item==="scarf");
       if (id) {
-        const width=neckWidth*(id==="collar" ? 1.55 : 1.39);
+        const neckFit=p.action==="stand" && this.wear!=="bunnyhoodie" ? 1-.14*(p.standRise??p.weight) : 1-.10*(p.groomLift||0);
+        const width=neckWidth*neckFit*(id==="collar" ? 1.55 : 1.39);
         const neckAngle=angle+(view===1 ? -.14 : key==="sploot" ? -.35 : 0);
         const band=(tucked=false)=>paint(id,neck,width,.5,view===1 ? .47 : view===2 ? .42 : .25,neckAngle,view===2 ? .72 : .88,tucked);
         if (cheek) {
@@ -1102,21 +1122,28 @@ class DressedGroomPaint extends GroomPaint {
     super(rig,face,p);
     this.calm.dressedPortrait=true;
   }
-  rubbingCoat() {
-    if (this.rubBody) return this.rubBody;
-    const plate=super.rubbingCoat(), c=plate.getContext("2d");
+  dressCoat(c) {
+    const plate=c.canvas;
     const {w,h,left,top}=this.geometry, rig=this.rig;
     const [dx,dy]=this.guide.bridges.headTravel;
-    c.save();
-    c.translate(dx,dy); c.scale(plate.width/w,plate.height/h); c.translate(-left,-top);
-    rig.drawAccessories(c,this.face,this.calm,null,"neck");
-    if (rig.accessories.some(id=>id==="collar" || id==="scarf")) {
-      c.save(); c.beginPath(); c.rect(-108,-93,176,31); c.clip();
-      rig.part(c,"fHead",...rig.art.front.fHead); c.restore();
+    const register=ctx=>{
+      ctx.translate(dx,dy);ctx.scale(plate.width/w,plate.height/h);ctx.translate(-left,-top);
+    };
+    if(!this.neckBand && rig.accessories.some(id=>id==="collar" || id==="scarf")){
+      // Cut the band with the actual cheek alpha before adding it to the coat.
+      const band=document.createElement("canvas");
+      band.width=plate.width;band.height=plate.height;
+      const ctx=band.getContext("2d");
+      register(ctx);
+      rig.drawAccessories(ctx,this.face,{...this.calm,groomLift:1},null,"neck");
+      ctx.globalCompositeOperation="destination-out";
+      rig.part(ctx,"fHead",...rig.art.front.fHead);
+      this.neckBand=band;
     }
+    if(this.neckBand)c.drawImage(this.neckBand,0,0);
+    c.save();register(c);
     rig.drawAccessories(c,this.face,this.calm,null,"head");
     c.restore();
-    return plate;
   }
 }
 export { Puppet, clamp, ease, readMasks, maskAt };

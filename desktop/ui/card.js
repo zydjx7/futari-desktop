@@ -268,6 +268,10 @@ function paint() {
         el("small", "摆到桌面后，按住道具拖到想放的位置，松手保存。"),
       );
     }
+    const hasSleepNest = "sleep_nest" in s;
+    if (tab === "bag" && hasSleepNest && home?.shop?.[detail]?.slot === "nest" && view.placed.includes(detail)) {
+      page.querySelector(".item-postcard")?.append(button("sleep-nest", s.sleep_nest === detail ? "结束常睡 · 自由活动" : "一直睡在这个窝里", detail));
+    }
     if (cloudProblem)
       page.prepend(el("small", "上次同步的内容 · 恢复网络后会自动更新"));
     if (tab === "bag" && !detail) {
@@ -275,7 +279,7 @@ function paint() {
         ["gesture", "摸头", "pet"],
         ["gesture", "站立张望", "stand"],
         ["gesture", "警觉竖耳", "alert"],
-        ["gesture", "洗脸理毛", "groom"],
+        ...(hasSleepNest ? [["gesture", "团身闭眼睡", "roundnap"], ["gesture", "仰躺抱爪睡", "bellynap"]] : []),
         ["gesture", "甩手洗大脸", "groom2"],
         ["gesture", "疯狂刨地", "dig"],
         ["gesture", "开心扭身跳", "binky"],
@@ -294,7 +298,7 @@ function paint() {
         if (view.placed.includes("tunnel")) poses.push(["gesture", "钻木桶", "tunnel"]);
         if ((view.placed || []).includes("ball"))
           poses.push(["gesture", "拱柳枝球", "ball"]);
-        if (view.placed.some(id => ["bed","toastbed","knitbed","lacebed"].includes(id)))
+        if (view.placed.some(id => ["bed","toastbed","knitbed","lacebed","earbed"].includes(id)))
           poses.push(["gesture", "上小床", "bed"]);
         if (view.placed.includes("bowl")) poses.push(["gesture", "去食盆", "bowl"]);
       }
@@ -478,8 +482,8 @@ async function refresh() {
   if (v.cardSeq && v.cardSeq !== seenCardSeq) {
     seenCardSeq = v.cardSeq;
     if (v.cardOpen?.tab) {
-      tab = v.cardOpen.tab;
-      detail = opened = null;
+      tab = v.cardOpen.tab.startsWith("nest/") ? "bag" : v.cardOpen.tab;
+      opened = null; detail = v.cardOpen.tab.startsWith("nest/") ? v.cardOpen.tab.slice(5) : null;
       cloudForm = false;
     }
     if (v.cardOpen?.notice) initialNotice = v.cardOpen.notice;
@@ -544,6 +548,11 @@ async function command(e) {
     pending = null;
     cloudForm = false;
     paint();
+    await refresh();
+    return;
+  }
+  if (a === "sleep-nest") {
+    await opt("sleepNest", view.settings.sleep_nest === it ? null : it);
     await refresh();
     return;
   }
@@ -749,8 +758,8 @@ await listen("card-open", (e) => {
   live = true;
   if (e.payload?.seq) seenCardSeq = e.payload.seq;
   if (e.payload?.tab) {
-    tab = e.payload.tab;
-    detail = opened = null;
+    tab = e.payload.tab.startsWith("nest/") ? "bag" : e.payload.tab;
+    opened = null; detail = e.payload.tab.startsWith("nest/") ? e.payload.tab.slice(5) : null;
     cloudForm = false;
   }
   msg(e.payload?.notice || "");

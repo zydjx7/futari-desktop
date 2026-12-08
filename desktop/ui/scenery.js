@@ -1,4 +1,5 @@
 import { createSnow } from "./vendor/scenes/snow.js";
+import { nightPrint } from "./vendor/light.js";
 import { clamp } from "./vendor/motion.js";
 import { clearPack } from "./geometry.js";
 const {invoke} = window.__TAURI__.core;
@@ -32,9 +33,11 @@ export async function loadScenery(id) {
     return createSnow((name) =>
       loadLayer(id, name === "snow-field" ? "bg" : "fg"),
     );
-  const [bg, fg] = await Promise.all([
+  const [bg, fg, bgDusk, fgDusk] = await Promise.all([
     loadLayer(id, "bg"),
     loadLayer(id, "fg"),
+    spec.hasDusk ? loadLayer(id, "bg-dusk") : null,
+    spec.hasDusk ? loadLayer(id, "fg-dusk") : null,
   ]);
   const points = randomSnow(spec.weather === "snow" ? 28 : 0),
     base = clearPack(false);
@@ -44,12 +47,14 @@ export async function loadScenery(id) {
   const c = fgMask.getContext("2d", { willReadFrequently: true });
   c.drawImage(fg, 0, 0, 192, 120);
   const alpha = c.getImageData(0, 0, 192, 120).data;
-  let dims = [1, 1];
+  let dims = [1, 1],
+    light = "day";
   const g0 = spec.horizon + (1 - spec.horizon) * 0.25;
   const g1 = Math.min(0.91, spec.horizon + (1 - spec.horizon) * 0.78);
   return {
     ...base,
     id: "custom",
+    hasDusk: Boolean(bgDusk),
     propScale: 0.76,
     floor: () => spec.horizon,
     depth: (_, y) =>
@@ -69,7 +74,7 @@ export async function loadScenery(id) {
       tunnel: [0.84, g0],
       bed: [0.56, g1],
       ball: [0.72, g1],
-      lamp: [0.6, (g0 + g1) * 0.5],
+      lamp: [0.76, (g0 + g1) * 0.45],
     },
     wander(i, x) {
       const next = base.wander(i, x);
@@ -83,9 +88,19 @@ export async function loadScenery(id) {
     resize: (w, h) => {
       dims = [w, h];
     },
-    background: (ctx, w, h) => ctx.drawImage(bg, 0, 0, w, h),
+    background: (ctx, w, h) =>
+      ctx.drawImage(light === "dusk" && bgDusk ? bgDusk : bg, 0, 0, w, h),
     landmarks: () => [{ name: "fg", z: spec.foregroundDepth }],
-    paintLandmark: (ctx) => ctx.drawImage(fg, 0, 0, ...dims),
+    paintLandmark: (ctx) =>
+      ctx.drawImage(
+        light === "night" ? nightPrint(fg) : light === "dusk" && fgDusk ? fgDusk : fg,
+        0,
+        0,
+        ...dims,
+      ),
+    setLight(mode) {
+      light = mode;
+    },
     occludes: (x, y, z) => {
       if (
         z >= spec.foregroundDepth ||
@@ -121,6 +136,8 @@ export async function loadScenery(id) {
     dispose() {
       bg.removeAttribute("src");
       fg.removeAttribute("src");
+      bgDusk?.removeAttribute("src");
+      fgDusk?.removeAttribute("src");
     },
   };
 }

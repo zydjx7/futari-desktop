@@ -9,7 +9,7 @@ export const icons = {
   basket: 7,
   store: 8
 };
-const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern", "bunnyhoodie", "beehat", "lacebed", "tent", "cage", "xmastree", "giftbox", "rockinghorse", "openbook", "gingerbread", "collar", "scarf", "headapple", "kiwitag", "glasses", "clover"];
+const goods = ["dandelion", "apple", "strawberry", "applewood", "bell", "toastbed", "knitbed", "mat", "teaset", "lantern", "bunnyhoodie", "beehat", "lacebed", "tent", "cage", "xmastree", "giftbox", "rockinghorse", "openbook", "gingerbread", "collar", "scarf", "headapple", "kiwitag", "glasses", "clover", "earbed"];
 let goodsSheet;
 export function loadGoods() {
   if (!goodsSheet) {
@@ -33,6 +33,7 @@ export const stories = {
   clover: "一片嫩叶别在耳根，另一片顺着肩头的绒毛落下来。",
   bunnyhoodie: "软乎乎的奶白羊羔绒，连帽顶上还立着一对假兔耳。扣好胸口小粉结，只露出圆滚滚的焦糖脸颊。",
   beehat: "焦糖棕和鹅黄一针针钩出来的毛线小帽。两只真耳朵从耳洞探出来，头顶的小毛球跟着一晃一晃。",
+  earbed: "垂耳搭在桃粉色的小屋两侧，软软的灰垫刚好托住翻过来的小肚皮。",
   lacebed: "粉白格子裹着一圈软绵绵的蕾丝花边，垫着碎花小棉布。它把下巴搁在花边上，很快就能打起小呼噜。",
   tent: "印着小爪印的八角透气小帐篷，拉开门帘就是一方安心天地。不管是草坡还是雪地，里面都铺着软毯子。",
   cage: "怕它着凉，角落里亮起暖烘烘的小吊灯。草架塞得满当当，透明小门一直敞着，它爱来就来。",
@@ -147,7 +148,7 @@ export function paintWillow(c, sheet, ball) {
   c.restore();
 }
 
-export const furnishingSize = {toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38, xmastree:.34, giftbox:.13, rockinghorse:.20, openbook:.20};
+export const furnishingSize = {earbed:.36, toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38, xmastree:.34, giftbox:.13, rockinghorse:.20, openbook:.20};
 export const isWearable = id => ["bunnyhoodie","beehat","scarf","collar","headapple","kiwitag","clover","glasses"].includes(id);
 export function furnitureTask(id, visit, random = Math.random) {
   if (["bed","lacebed","toastbed","knitbed","mat"].includes(id) && random() < .25)
@@ -157,6 +158,7 @@ export function furnitureTask(id, visit, random = Math.random) {
     case "giftbox": return random()<.14 ? "binky" : {key:"sniff",follow:"dig"};
     case "rockinghorse": return visit%2 ? "chin" : "tilt";
     case "openbook": return visit%3===2 ? "chin" : "read";
+    case "earbed": return visit % 2 ? "loaf" : "flop";
     case "toastbed": return visit % 4 === 3 ? "sploot" : "loaf";
     case "knitbed": return visit % 2 ? "flop" : "loaf";
     case "bed":
@@ -264,7 +266,7 @@ export function snackTask(id, random = Math.random){
   if ((id === "gingerbread" && random() < .75) ||
       (["strawberry","apple"].includes(id) && random() < .35)) return {key:"eat",follow:"binky"};
   if(id==="dandelion") return {key:"sniff", follow:"eat"};
-  return {key:"eat",follow:id==="strawberry"?(Math.random()<.5?"groom":"groom2"):id==="apple"?"apple-heart":null};
+  return {key:"eat",follow:id==="strawberry"?"groom2":id==="apple"?"apple-heart":null};
 }
 const groundInk = {xmastree:[.476,.27],giftbox:[.452,.37],rockinghorse:[.445,.41],openbook:[.309,.44]};
 export function drawFurnishing(c, sheet, o, clock, light) {

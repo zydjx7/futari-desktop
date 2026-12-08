@@ -133,7 +133,7 @@ export class GroomPaint {
     return this.mid??=this.contacts().painting(7).canvas;
   }
   contacts(){
-    return this.bridge??=new GroomBridge(this.rig,()=>this.source(null),()=>this.rubbingCoat(),
+    return this.bridge??=new GroomBridge(this.rig,()=>this.source(null),(ctx,...edits)=>this.paintCoat(ctx,edits),
       (part,travel,blink)=>this.portraitPixels(part,travel,blink));
   }
   portraitPixels(part,travel=0,blink=0){
@@ -147,7 +147,7 @@ export class GroomPaint {
     this.rig.probe=null;
     try{
       if(part==='body')this.rig.part(c,'fBody',...this.rig.art.front.fBody);
-      else this.rig.front(c,{...this.calm,blink,washLids:true},false);
+      else this.rig.front(c,{...this.calm,blink,washLids:true,groomLift:travel},false);
     }finally{this.rig.probe=probe;c.restore();}
     const pixels=c.getImageData(0,0,c.canvas.width,c.canvas.height).data;
     for(let i=0;i<pixels.length;i+=4){
@@ -208,8 +208,8 @@ export class GroomPaint {
     }
   }
 
-  rubbingCoat(){
-    if (!this.rubBody) {
+  cleanCoat(){
+    if (!this.cleanBody) {
       const clean=surface(this.plate.canvas.width,this.plate.canvas.height);
       const {chest}=this.rig.extra.layers, tile=this.rig.motionPiece("chest");
       clean.drawImage(this.rig.extra.image,...this.rig.parts[up],0,0,clean.canvas.width,clean.canvas.height);
@@ -217,18 +217,34 @@ export class GroomPaint {
       clean.drawImage(tile.canvas,chest[0]+tile.x,chest[1]+tile.y);
       this.contacts().patch(clean,"muzzleFur");
       if(this.guide.bridges.edits.shoulder)this.contacts().patch(clean,"shoulder");
-      this.rubBody=clean.canvas;
+      this.cleanBody=clean.canvas;
       this.rubLayer=surface(clean.canvas.width,clean.canvas.height);
+    }
+    return this.cleanBody;
+  }
+  paintCoat(c,edits){
+    c.clearRect(0,0,c.canvas.width,c.canvas.height);
+    c.drawImage(this.cleanCoat(),0,0);
+    for(const edit of edits)this.contacts().patch(c,edit);
+    // The lifted torso receives its dressed head separately during the rise.
+    if(!edits.includes("liftTorso"))this.dressCoat?.(c);
+  }
+  rubbingCoat(){
+    if(!this.dressCoat)return this.cleanCoat();
+    if(!this.rubBody){
+      const c=surface(this.plate.canvas.width,this.plate.canvas.height);
+      this.paintCoat(c,[]);
+      this.rubBody=c.canvas;
     }
     return this.rubBody;
   }
   drawRub(c,progress,release) {
-    this.rubbingCoat();
+    const coat=this.rubbingCoat();
     const amplitude=1-ramp(0,.5,release), hands=rubbingHands(progress,amplitude);
     const g=this.geometry, layer=this.rubLayer, w=layer.canvas.width,h=layer.canvas.height;
     if (progress!==this.rubAt || release!==this.rubRelease) {
       layer.clearRect(0,0,w,h);
-      layer.drawImage(this.rubBody,0,0);
+      layer.drawImage(coat,0,0);
       for (const i of [1,0]) {
         const joint=i===0 ? [94.1,258.8] : [218.5,258.1];
         const s=this.rig.motionPiece(i===0?"left":"right"), pose=hands[i];

@@ -45,16 +45,20 @@ pub struct Manifest {
     pub layout: Layout,
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Pack {
     pub id: String,
+    pub has_dusk: bool,
     #[serde(flatten)]
     pub spec: Manifest,
 }
 #[derive(Copy, Clone, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Layer {
     Bg,
     Fg,
+    BgDusk,
+    FgDusk,
 }
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
@@ -121,6 +125,11 @@ pub fn manifest(root: &Path, id: &str) -> Result<Manifest> {
     }
     Ok(s)
 }
+fn has_dusk_layers(dir: &Path) -> bool {
+    ["bg-dusk.webp", "fg-dusk.webp"]
+        .iter()
+        .all(|n| safe(&dir.join(n)).is_ok())
+}
 pub fn list(root: &Path) -> Result<Vec<Pack>> {
     safe(root)?;
     let mut out = vec![];
@@ -135,7 +144,8 @@ pub fn list(root: &Path) -> Result<Vec<Pack>> {
                 .iter()
                 .all(|n| safe(&e.path().join(n)).is_ok())
             {
-                out.push(Pack { id, spec })
+                let has_dusk = has_dusk_layers(&e.path());
+                out.push(Pack { id, has_dusk, spec })
             }
         }
     }
@@ -150,6 +160,8 @@ pub fn layer(root: &Path, id: &str, which: Layer) -> Result<Vec<u8>> {
         match which {
             Layer::Bg => "bg.webp",
             Layer::Fg => "fg.webp",
+            Layer::BgDusk => "bg-dusk.webp",
+            Layer::FgDusk => "fg-dusk.webp",
         },
         IMAGE_LIMIT,
     )?;
@@ -188,9 +200,10 @@ pub struct Roots {
     pub user: PathBuf,
     builtin: PathBuf,
 }
+const BUILTIN_SCENES: [&str; 2] = ["snow-forest", "sunlit-study"];
 impl Roots {
     fn for_id(&self, id: &str) -> &Path {
-        if id == "snow-forest" {
+        if BUILTIN_SCENES.contains(&id) {
             &self.builtin
         } else {
             &self.user
@@ -205,12 +218,17 @@ impl Roots {
     pub fn list(&self) -> Result<Vec<Pack>> {
         let mut packs = list(&self.user)?;
         if self.builtin != self.user {
-            packs.retain(|p| p.id != "snow-forest");
-            let id = "snow-forest";
-            packs.push(Pack {
-                id: id.into(),
-                spec: self.manifest(id)?,
-            });
+            packs.retain(|p| !BUILTIN_SCENES.contains(&p.id.as_str()));
+            for id in BUILTIN_SCENES {
+                if let Ok(spec) = self.manifest(id) {
+                    let has_dusk = has_dusk_layers(&self.builtin.join(id));
+                    packs.push(Pack {
+                        id: id.into(),
+                        has_dusk,
+                        spec,
+                    });
+                }
+            }
             packs.sort_by(|a, b| a.id.cmp(&b.id));
         }
         Ok(packs)
@@ -255,8 +273,10 @@ mod tests {
             user: dir.path().into(),
             builtin,
         };
-        assert_eq!(roots.list().unwrap().len(), 1);
+        assert_eq!(roots.list().unwrap().len(), 2);
         assert!(roots.layer("snow-forest", Layer::Bg).is_ok());
+        assert!(roots.layer("sunlit-study", Layer::BgDusk).is_ok());
+        assert!(roots.layer("sunlit-study", Layer::FgDusk).is_ok());
         assert!(roots.layer("../snow-forest", Layer::Bg).is_err());
     }
     #[test]

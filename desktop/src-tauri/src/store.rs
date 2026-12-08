@@ -99,6 +99,7 @@ pub struct Settings {
     pub atmosphere: String,
     pub wallpaper: bool,
     pub wallpaper_above_icons: bool,
+    pub sleep_nest: Option<String>,
     pub auto_rest: bool,
     pub rabbit_scale: u16,
     pub prop_scale: u16, // Default inherited from previously saved baskets.
@@ -116,6 +117,7 @@ impl Default for Settings {
             atmosphere: default_atmosphere(),
             wallpaper: false,
             wallpaper_above_icons: false,
+            sleep_nest: None,
             auto_rest: true,
             rabbit_scale: 100,
             prop_scale: 100,

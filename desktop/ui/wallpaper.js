@@ -24,7 +24,7 @@ function paint() {
   if (wash.night) wash.paint();
   for (const item of pack.landmarks?.() || []) pack.paintLandmark(ctx, item);
   pack.after?.(ctx, w, h, t);
-  if (!wash.night) wash.paint();
+  if (!wash.night && !(light === "dusk" && pack.hasDusk)) wash.paint();
 }
 async function apply(v) {
   view = v;
