@@ -65,6 +65,11 @@ test("desktop scale and nest contact use CSS pixels at every size", () => {
     const view = {display,settings:{mode,patrol:"full",prop_scale:200,rabbit_scale:75}};
     assert.equal(field(view,1920,1080,1).size, 82 * .75);
   }
+  const smallFence = {x:.8,y:.86,w:.04,h:.065};
+  for (const scale of [50,100,200]) {
+    assert.equal(field({display,settings:{mode:"overlay",patrol:"corner",rabbit_scale:scale}},2560,1440,1).size, 82 * scale / 100);
+    assert.equal(field({display,settings:{mode:"overlay",patrol:"custom",fence:smallFence,rabbit_scale:scale}},2560,1440,1).size, 82 * scale / 100);
+  }
   for (const size of [50,100,200]) {
     const bed = {name:"bed",x:400-size/2,y:300-size,w:size,h:size};
     const dest = nestDestination(bed, 1000, 600);

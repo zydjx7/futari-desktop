@@ -88,7 +88,9 @@ let tab = "bag",
   drag = null,
   suppressedFood = null,
   lastDragSent = 0,
-  seenCardSeq = 0;
+  seenCardSeq = 0,
+  sliding = false,
+  pendingPaint = false;
 
 const tabs = {
   bag: ["小篮子", "basket"],
@@ -190,6 +192,7 @@ function sizeControl(title, kind, saved, item) {
   slider.step = 5;
   slider.value = saved;
   slider.setAttribute("aria-label", title);
+  slider.onpointerdown = () => { sliding = true; };
   slider.oninput = () => { output.textContent = slider.value + "%"; };
   slider.onchange = () => opt(kind, item ? {item, percent:slider.valueAsNumber} : slider.valueAsNumber).catch(error => {
     slider.value = saved;
@@ -270,7 +273,11 @@ function paint() {
     }
     const hasSleepNest = "sleep_nest" in s;
     if (tab === "bag" && hasSleepNest && home?.shop?.[detail]?.slot === "nest" && view.placed.includes(detail)) {
-      page.querySelector(".item-postcard")?.append(button("sleep-nest", s.sleep_nest === detail ? "结束常睡 · 自由活动" : "一直睡在这个窝里", detail));
+      const asleep = s.sleep_nest === detail;
+      const sleepBtn = button("sleep-nest", asleep ? "醒来自由活动" : "回窝睡觉", detail);
+      sleepBtn.className = "book-primary";
+      sleepBtn.setAttribute("aria-pressed", String(asleep));
+      page.querySelector(".item-postcard")?.append(sleepBtn);
     }
     if (cloudProblem)
       page.prepend(el("small", "上次同步的内容 · 恢复网络后会自动更新"));
@@ -708,8 +715,16 @@ function endFoodDrag(e, cancelled = false) {
     suppressedFood = null;
   });
 }
-window.addEventListener("pointerup", (e) => endFoodDrag(e, false));
-window.addEventListener("pointercancel", (e) => endFoodDrag(e, true));
+function endSlide() {
+  if (!sliding) return;
+  sliding = false;
+  if (pendingPaint) {
+    pendingPaint = false;
+    if (live && !cloudForm && (tab !== "album" || !albumLife)) paint();
+  }
+}
+window.addEventListener("pointerup", (e) => { endSlide(); endFoodDrag(e, false); });
+window.addEventListener("pointercancel", (e) => { endSlide(); endFoodDrag(e, true); });
 
 document.onclick = (e) => command(e).catch(msg);
 function closeBook() {
@@ -773,6 +788,7 @@ await listen("card-open", (e) => {
 await listen("desktop-view", (e) => {
   updateView(e.payload);
   if (live && !cloudForm && (tab !== "album" || !albumLife)) {
+    if (sliding) { pendingPaint = true; return; }
     const slider = document.activeElement?.matches('input[type="range"]') ? document.activeElement.id : null;
     paint();
     if (slider) document.getElementById(slider)?.focus({preventScroll:true});

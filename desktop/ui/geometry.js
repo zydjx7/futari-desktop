@@ -84,7 +84,7 @@ export function field(view, width, height, ratio) {
       y: workBox.y + workBox.h - h,
       w,
       h,
-      size: Math.min(base, w * 0.24, h * 0.4),
+      size: base,
       strip: false,
     };
   }
@@ -97,7 +97,7 @@ export function field(view, width, height, ratio) {
       y: f.y * height,
       w,
       h,
-      size: Math.min(base, w * 0.33, h * 0.6),
+      size: base,
       strip: false,
     };
   }
