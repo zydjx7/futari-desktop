@@ -34,8 +34,10 @@ async function checkMovement(rabbit) {
   }
   for (const width of [160, 220]) {
     for (const [name, time] of [
-      ["stand", .70], ["standLift", .55], ["standHalf", .54], ["groom", 4.333],
-      ["read", 1.58], ["read", 3.12], ["pet", .934], ["drag_hold", .65], ["groom2", 2.667],
+      ["stand", .70], ["standLift", .55], ["standHalf", .54],
+      ["groom", 1.121], ["groom", 3.46], ["groom", 4.333],
+      ["read", 1.58], ["read", 3.12], ["pet", .934], ["drag_hold", .65],
+      ["groom2", .6], ["groom2", .94], ["groom2", 2.667],
     ]) {
       const action = name.startsWith("stand") ? "stand" : name === "drag_hold" ? "idle" : name;
       const state = { kind: action, age: 0 };
@@ -44,7 +46,7 @@ async function checkMovement(rabbit) {
         for (const hood of [false, true]) check(state, name, time, width, dir, hood);
     }
   }
-  if (checked.size !== 8 || count !== 40) throw Error("incomplete motion probe");
+  if (checked.size !== 8 || count !== 64) throw Error("incomplete motion probe");
   rabbit.dress([]);
   // Measure painted eye centres before the lids change. Keep the resting
   // atlas and the start and end of every front action on the same spacing.

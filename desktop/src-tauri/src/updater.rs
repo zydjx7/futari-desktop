@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 // This shell splits movement from window layers. Earlier UI bundles implement
 // the four-state shortcut and include the outline atlases.
 const UI_GENERATION: &str = "0.2.8";
-const EMBEDDED_UI: &str = "2026.12.13.2";
+const EMBEDDED_UI: &str = "2026.12.13.3";
 pub const LIMIT: usize = 16 << 20;
 pub const ORIGIN: &str = if cfg!(windows) {
     "http://futari-ui.localhost"
