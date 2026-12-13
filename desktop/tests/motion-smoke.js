@@ -140,8 +140,18 @@ async function checkMovement(rabbit) {
     }
     if (chest.some((edge, i) => edge < 55 || edge > 74 || (i && Math.abs(edge - chest[i - 1]) > 4)))
       throw Error("chest jump " + JSON.stringify({ hood, chest }));
+    // The wash torso must not hide the resting foreleg until the last frame.
+    for (const cut of [.014, 4.471]) {
+      groom(cut - .0001);
+      const previous = ctx.getImageData(166, 319, 33, 23).data;
+      groom(cut + .0001);
+      const next = ctx.getImageData(166, 319, 33, 23).data;
+      let error = 0;
+      for (let i = 0; i < previous.length; i++) error += Math.abs(previous[i] - next[i]);
+      if (error / previous.length > 1) throw Error("shoulder color jump " + JSON.stringify({ hood, cut }));
+    }
   }
   rabbit.dress([]);
   rabbit.nextRise = next;
-  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions, chin and chest contours passed";
+  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions, chin, chest and shoulder color passed";
 }
