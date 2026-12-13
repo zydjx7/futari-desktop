@@ -7,7 +7,7 @@ mode="$1"
 [[ "$mode" == prepared || "$mode" == published ]]
 tmp="$(mktemp -d)"
 repo=https://github.com/zydjx7/futari-desktop/releases/download
-version=2026.12.13.1
+version=2026.12.13.2
 profile="$HOME/Library/Application Support/app.futari.desktop/acceptance"
 cache="$profile/ui-cache/0.2.8"
 state="$cache/state.json"

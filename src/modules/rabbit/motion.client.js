@@ -336,15 +336,18 @@ class Puppet {
       c.restore();
       const lid = p.blink * (1 - alert);
       const opacity = c.globalAlpha;
+      const eyeOffset = this.frontEyeOffset;
       for (const [name, x] of [
         ["Left", -58.5],
         ["Right", 20.8]
       ]) {
+        if (eyeOffset) c.translate(eyeOffset[name], 0);
         c.globalAlpha = opacity * (1 - ease(0.5, 0.95, lid));
         if (c.globalAlpha > 0)
           joint(x, -131, 0, 1 + 0.15 * alert, 1 - 0.92 * lid, () => draw("f" + name + "Eye"));
         c.globalAlpha = opacity * ease(0.32, 0.84, lid);
         if (c.globalAlpha > 0) joint(x, -130, (name==="Left" ? 19 : -19)*(p.washSquint || 0), 0.79, p.washSquint ? -.42 : .87, () => draw("f" + name + "Lid"));
+        if (eyeOffset) c.translate(-eyeOffset[name], 0);
       }
       c.globalAlpha = opacity;
       if (p.dressedPortrait) this.drawAccessories(c,{view:"front",dir:-1},p,null,"head");

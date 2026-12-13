@@ -46,5 +46,47 @@ async function checkMovement(rabbit) {
   }
   if (checked.size !== 8 || count !== 40) throw Error("incomplete motion probe");
   rabbit.dress([]);
-  return count + " action/coat/size checks passed";
+  // Measure painted eye centres before the lids change. Keep the resting
+  // atlas and the start and end of every front action on the same spacing.
+  function spacing(x, y) {
+    const data = ctx.getImageData(Math.round(x) - 54, Math.round(y) - 14, 108, 28).data;
+    let left = 0, right = 0, l = 0, r = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const u = i / 4 % 108 - 54;
+      if (data[i+3] < 235 || data[i] >= 142 || data[i+1] >= 92 || Math.abs(u) < 17) continue;
+      if (u < 0) { left += u; l++; } else { right += u; r++; }
+    }
+    if (l < 10 || r < 10) throw Error("missing eye ink");
+    return right / r - left / l;
+  }
+  ctx.clearRect(0, 0, 420, 420);
+  ctx.save();
+  ctx.translate(210, 370);
+  rabbit.front(ctx, { action: "idle", load: 0, impact: 0, rear: 0, noseDown: 0,
+    press: 0, breath: 0, sniff: 0, chew: 0, ear: 0, tilt: 0, blink: 0 });
+  ctx.restore();
+  const idle = spacing(192, 239);
+  if (Math.abs(idle - 69) > 1) throw Error("resting eye spacing " + idle);
+  const next = rabbit.nextRise;
+  rabbit.nextRise = 0;
+  for (const kind of ["read", "pet", "stand", "stand", "stand", "groom"]) {
+    const state = { kind, age: 0 };
+    const face = { view: "front", dir: -1 };
+    const intro = {};
+    rabbit.animate({ state, face }, intro, false);
+    const name = intro.motion.name;
+    const end = rabbit.motionBooks.get(name).data.moves[name].seconds;
+    for (const age of [0, .12, .25, end - .12, end - .01]) {
+      state.age = age;
+      const p = { action: kind };
+      rabbit.animate({ state, face }, p, false);
+      ctx.clearRect(0, 0, 420, 420);
+      rabbit.draw(ctx, 210, 370, 220, face, p);
+      const head = p.motion.points.head;
+      const gap = spacing(210 + head.x, 370 + head.y - 7);
+      if (Math.abs(gap - idle) > 1) throw Error("eye drift " + JSON.stringify({ name, age, idle, gap }));
+    }
+  }
+  rabbit.nextRise = next;
+  return count + " action/coat/size checks and 30 eye positions passed";
 }

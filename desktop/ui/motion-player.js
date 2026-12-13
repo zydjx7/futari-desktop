@@ -6,6 +6,11 @@ import { softwarePainter } from "./motion-software.js";
 
 const rises = ["stand", "standLift", "standHalf"];
 
+// The older resting plate has a wider eye spacing. Match the approved rig
+// in head coordinates once, including the blink pivots. Never move live eye
+// vertices across the face to blend between actions.
+const seatedEyes = { Left: 6, Right: -4 };
+
 // The stock front drawing puts the bare face left of its seated haunch.
 // Register both the picture and landmarks against the existing floor line.
 function registration(name, dressed, time, duration, flip) {
@@ -51,6 +56,10 @@ async function book(data, url, image) {
 }
 
 export class DesktopPuppet extends Puppet {
+  get frontEyeOffset() {
+    return this.motionBooks && !this.wear && !this.accessories?.length ? seatedEyes : null;
+  }
+
   async loadMotion(image) {
     try {
       const books = await Promise.all([
@@ -106,13 +115,6 @@ export class DesktopPuppet extends Puppet {
       const dressed = this.wear === "bunnyhoodie";
       const frame = book.pose(name, dressed, time);
       const duration = book.data.moves[name].seconds;
-      // Ease the original seated eyes into the narrower spacing of the expression.
-      if (!dressed && !dragging && name !== "groom2") {
-        const rest = 1 - ease(.008, .24, Math.min(time, duration - time));
-        if (rest) for (const { iris, xy } of frame.layers) {
-          if (iris) for (let i = 0; i < xy.length; i += 2) xy[i] += (5 * iris - 1) * rest;
-        }
-      }
       let canvas = this.painter(book, frame);
       if (!canvas) {
         this.painter = softwarePainter(1.5);
