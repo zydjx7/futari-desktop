@@ -9,10 +9,15 @@ on:
         options:
           - macos-15
           - self-hosted-macos-14
+      verify_published:
+        description: Verify the published desktop package and live signed UI on a fresh Mac
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
+    if: ${{ !inputs.verify_published }}
     runs-on: ${{ inputs.runner == 'self-hosted-macos-14' && fromJSON('["self-hosted","macOS","macos-14"]') || 'macos-15' }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
@@ -51,9 +56,38 @@ jobs:
           sleep 6
           kill -0 "$pid"
           kill "$pid"
+          wait "$pid" || true
           shasum -a 256 desktop/dist/FUTARI-Desktop-macOS.zip
+      - name: Exercise the old Mac app with both coats, apply the prepared UI and restart
+        if: runner.environment == 'github-hosted'
+        run: bash desktop/tests/macos-upgrade.sh prepared
       - uses: actions/upload-artifact@v4
         with:
           name: FUTARI-Desktop-macOS
           path: desktop/dist/FUTARI-Desktop-macOS.zip
           if-no-files-found: error
+  published:
+    if: inputs.verify_published
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node desktop/scripts/prepare.mjs
+      - name: Check the published Mac app and update through the old Settings screen
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          mkdir -p desktop/dist
+          zip=desktop/dist/FUTARI-Desktop-macOS.zip
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "https://github.com/zydjx7/futari-desktop/releases/download/$tag/FUTARI-Desktop-macOS.zip" -o "$zip"
+          shasum -a 256 "$zip"
+          tmp="$(mktemp -d)"
+          ditto -x -k "$zip" "$tmp"
+          app="$tmp/FUTARI Desktop.app"
+          codesign --verify --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/futari-desktop" -verify_arch arm64 x86_64
+          bash desktop/tests/macos-upgrade.sh published

@@ -25,7 +25,7 @@ const beats = [
 ];
 export const groomDuration = beats[beats.length-1][0];
 // A call during a fold starts at the same joint angle on the return stroke.
-function releasedAge(age,release){
+export function releasedAge(age,release){
   if(!release)return age;
   if(age<rubStart)return age*(1-release);
   if(age<chest){

@@ -2,7 +2,8 @@ import { furnitureChannel } from "./furniture-channel.js";
 import { applyLegacyMatte, savedPose, extraPose, listenLegacyGesture, requestId } from "./legacy-ui.js";
 import art from "./vendor/layout.js";
 import actions from "./vendor/action-layout.js";
-import { Puppet, clamp, ease, foreContact, poseCels } from "./vendor/motion.js";
+import { DesktopPuppet } from "./motion-player.js";
+import { clamp, ease, foreContact, poseCels } from "./vendor/motion.js";
 import { RabbitLife } from "./vendor/movement.js";
 import { createPaper } from "./vendor/scenes/paper.js";
 import { image, loadScenery } from "./scenery.js";
@@ -160,7 +161,8 @@ const sprites = {
 const rim = sprites.tunnel;
 const rimPixels = rim.getContext("2d").getImageData(0, 0, rim.width, rim.height).data;
 const paperPattern = terrain.createPattern(paperTex, "repeat");
-const puppet = new Puppet(atlas, art, { ...actions, image: limbs, extensionImage, accessoriesImage });
+const puppet = new DesktopPuppet(atlas, art, { ...actions, image: limbs, extensionImage, accessoriesImage });
+await puppet.loadMotion(image);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 configureAlbum({
@@ -641,16 +643,24 @@ function hidesPixel(x, y, o) {
   );
 }
 
+function contactPixel(x, y, f) {
+  const u = x - Math.round(f.cx - f.extent * .5);
+  const v = y - Math.round(f.ground - f.extent * .81);
+  if (u < 0 || v < 0 || u >= f.extent || v >= f.extent) return false;
+  return actor.getImageData(Math.floor(u * stamp.width / f.extent),
+    Math.floor(v * stamp.height / f.extent), 1, 1).data[3] > 24;
+}
+
 function hitsRabbit(x, y) {
   const f = figure;
   return Boolean(
     f &&
       Math.abs(x - f.cx) < f.size * 0.9 &&
-      y > f.base - 1.25 * f.size &&
+      y > f.base - (f.p.motion ? 1.6 : 1.25) * f.size &&
       y < f.base + 0.07 * f.size &&
       ((separateFurniture() && !view.atFurniture) || (!scene?.occludes?.(x, y, f.z) &&
         !things.some((o) => o.z > f.z && hidesPixel(x, y, o)))) &&
-      puppet.contains(x, y, f),
+      (f.p.motion ? contactPixel(x, y, f) : puppet.contains(x, y, f)),
   );
 }
 
@@ -1250,6 +1260,7 @@ function draw(t) {
   }
 
   const p = life.pose();
+  puppet.animate(life, p, Boolean(dragActive && dragOffset && life.held && !draggingFood));
   let x, ground, side;
   if (scene) {
     x = life.x * w;
@@ -1316,7 +1327,7 @@ function draw(t) {
     light: currentLight,
   };
 
-  const extent = Math.ceil(side * (p.action === "binky" ? 2.2 : 1.7));
+  const extent = Math.ceil(side * (p.action === "binky" ? 2.2 : p.motion?.at.sy > 1.1 ? 2 : 1.7));
   figure.extent = extent;
   const ox = Math.round(x - extent * 0.5),
     oy = Math.round(ground - extent * 0.81);

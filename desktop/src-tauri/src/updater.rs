@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 // This shell splits movement from window layers. Earlier UI bundles implement
 // the four-state shortcut and include the outline atlases.
 const UI_GENERATION: &str = "0.2.8";
+const EMBEDDED_UI: &str = "2026.12.13.1";
 pub const LIMIT: usize = 16 << 20;
 pub const ORIGIN: &str = if cfg!(windows) {
     "http://futari-ui.localhost"
@@ -66,7 +67,38 @@ fn err(e: impl std::fmt::Display) -> String {
 pub fn init(path: &Path) -> Result<()> {
     let root = path.join("ui-cache").join(UI_GENERATION);
     fs::create_dir_all(root.join("releases")).map_err(err)?;
-    ROOT.set(root).map_err(|_| "缓存已初始化".to_string())
+    ROOT.set(root).map_err(|_| "缓存已初始化".to_string())?;
+    // A previous hot update must not mask newer built-in art after a manual
+    // install. Keep the archives and the user's saved data untouched.
+    let mut s = state();
+    if prefer_embedded(&mut s) {
+        save(&s)?;
+    }
+    Ok(())
+}
+
+fn revision(s: &str) -> Option<[u32; 4]> {
+    let mut parts = s.split('.');
+    let mut result = [0; 4];
+    for n in &mut result {
+        *n = parts.next()?.parse().ok()?;
+    }
+    parts.next().is_none().then_some(result)
+}
+
+fn superseded(candidate: &str, current: &str) -> bool {
+    matches!((revision(candidate), revision(current)), (Some(a), Some(b)) if a <= b)
+}
+
+fn prefer_embedded(s: &mut State) -> bool {
+    let mut changed = false;
+    for v in [&mut s.active, &mut s.pending] {
+        if v.as_ref().is_some_and(|name| superseded(name, EMBEDDED_UI)) {
+            *v = None;
+            changed = true;
+        }
+    }
+    changed
 }
 fn root() -> Result<&'static PathBuf> {
     ROOT.get().ok_or("缓存尚未初始化".into())
@@ -201,7 +233,7 @@ pub fn ui_bundle_info() -> serde_json::Value {
 #[tauri::command]
 pub fn update_status() -> serde_json::Value {
     let s = state();
-    serde_json::json!({"active":s.active,"pending":s.pending,"app":env!("CARGO_PKG_VERSION")})
+    serde_json::json!({"active":s.active,"pending":s.pending,"app":env!("CARGO_PKG_VERSION"),"embedded":EMBEDDED_UI})
 }
 fn blacklist(s: &mut State, v: String) {
     s.failed.push(v);
@@ -270,8 +302,10 @@ async fn check(app: AppHandle, manual: bool) -> Result<()> {
     let s = state();
     if !version(&r.version)
         || s.failed.contains(&r.version)
-        || s.active.as_ref() == Some(&r.version)
-        || s.pending.as_ref() == Some(&r.version)
+        || superseded(&r.version, EMBEDDED_UI)
+        || [&s.active, &s.pending].into_iter().flatten().any(|v| {
+            *v == r.version || superseded(&r.version, v)
+        })
     {
         return Ok(());
     }
@@ -392,6 +426,28 @@ mod tests {
             verify_archive(release, github.bundle(&expected).await.unwrap());
         });
     }
+    #[test]
+    fn manual_install_ignores_stale_art_and_preserves_newer_updates() {
+        let mut s = State {
+            active: Some("2026.12.09.1".into()),
+            pending: Some("2026.12.13.10".into()),
+            failed: vec!["old-test".into()],
+        };
+        assert!(prefer_embedded(&mut s));
+        assert_eq!(s.active, None);
+        assert_eq!(s.pending.as_deref(), Some("2026.12.13.10"));
+        assert_eq!(s.failed, vec!["old-test"]);
+        assert!(!prefer_embedded(&mut s));
+        assert!(superseded("2026.12.13.2", "2026.12.13.10"));
+        assert!(!superseded("2027.01.01.1", EMBEDDED_UI));
+        assert!(!superseded("local-preview", EMBEDDED_UI));
+        s.active = s.pending.take();
+        s.pending = Some(EMBEDDED_UI.into());
+        assert!(prefer_embedded(&mut s));
+        assert!(s.pending.is_none());
+        assert_eq!(s.active.as_deref(), Some("2026.12.13.10"));
+    }
+
     #[test]
     fn signed_release_and_tamper() {
         let k = SigningKey::from_bytes(&[23; 32]);

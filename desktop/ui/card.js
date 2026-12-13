@@ -420,9 +420,10 @@ function paint() {
           : "已连接她的云端兔窝，与网页版共享。",
       ),
     );
-  page.append(el("small","桌宠 "+updateState.app+" · 资源 "+(updateState.active || "内置")));
-  page.append(row([["check-update", "检查更新"]]));
-  if(updateState.pending) page.append(row([["apply-update", "发现新内容，刷新兔窝生效"]]));
+  const builtin = updateState.embedded ? "内置 " + updateState.embedded : "内置";
+  page.append(el("small", "桌宠 " + updateState.app + " · 资源 " + (updateState.active || builtin)));
+  page.append(row([["check-update", updateState.pending ? "发现新内容，刷新兔窝生效" : "检查并更新"]]));
+  if (!updateState.pending) page.append(el("small", "有新内容时会自动刷新兔窝。"));
   if (cloudForm) {
     const form = el("form");
     const pass = el("input");
@@ -595,17 +596,20 @@ async function command(e) {
   b.disabled = true;
   try {
     if (a === "check-update") {
+      if (updateState.pending) {
+        await invoke("apply_ui_update");
+        return;
+      }
       if (updateState.app === "0.2.8" && !view.settings.cloud) {
         msg("0.2.8 仅支持从云端兔窝检查更新。本机自养可安装新版桌宠。");
         return;
       }
       await invoke("check_update");
       updateState = await invoke("update_status");
-      paint();
-      if (!updateState.pending) msg("已经是最新内容。");
+      if (updateState.pending) await invoke("apply_ui_update");
+      else msg("已经是最新内容。");
       return;
     }
-    if(a==="apply-update"){await invoke("apply_ui_update");return;}
     if (["buy", "feed", "place", "letter"].includes(a)) {
       const kind = a === "letter" ? "open-letter" : a;
       const key = kind + ":" + it;

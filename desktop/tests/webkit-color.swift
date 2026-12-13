@@ -4,7 +4,8 @@ import WebKit
 // Exercise the prepared desktop painter with the native WebKit WebP decoder.
 final class Probe: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.callAsyncJavaScript("""
+        let exercise = try! String(contentsOfFile: "desktop/tests/motion-smoke.js", encoding: .utf8)
+        webView.callAsyncJavaScript(exercise + "\n" + """
             const {drawFurnishing, loadGoods} = await import('/vendor/stationery.js');
             await loadGoods().decode();
             const canvas = document.createElement('canvas');
@@ -41,7 +42,23 @@ final class Probe: NSObject, WKNavigationDelegate {
             if (corner[3] || unlit[3] || edge[3] < 2 || edge[3] >= 255 ||
                 edge[0] < 180 || edge[1] <= edge[2] || middle[3] < 200)
                 throw Error('tree sample ' + JSON.stringify({corner,edge,middle,unlit}));
-            return 'WKWebView sRGB fur (3 views), clear background and warm translucent night glow passed';
+            const {DesktopPuppet} = await import('/motion-player.js');
+            async function image(url) {
+                const im = new Image();
+                im.crossOrigin = 'anonymous';
+                im.src = url;
+                await im.decode();
+                return im;
+            }
+            const layout = (await import('/vendor/layout.js')).default;
+            const actions = (await import('/vendor/action-layout.js')).default;
+            const [atlas, limbs, extensionImage, accessoriesImage] = await Promise.all(
+                ['caramel', 'actions', 'wardrobe-actions', 'accessories'].map(key => image('/art/' + key + '.webp'))
+            );
+            const rabbit = new DesktopPuppet(atlas, layout, { ...actions, image: limbs, extensionImage, accessoriesImage });
+            await rabbit.loadMotion(image);
+            const result = await checkMovement(rabbit);
+            return 'WKWebView sRGB fur, transparent background and warm night glow passed. ' + result;
             """, arguments: [:], in: nil, in: .page) { result in
                 switch result {
                 case .success(let value): print(value); exit(0)

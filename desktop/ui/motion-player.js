@@ -1,0 +1,144 @@
+import { Puppet, ease } from "./vendor/motion.js";
+import { releasedAge } from "./vendor/groom.client.js";
+import { meshPlayer } from "./motion-mesh.js";
+import { gpuPainter } from "./motion-gl.js";
+import { softwarePainter } from "./motion-software.js";
+
+const rises = ["stand", "standLift", "standHalf"];
+
+// The stock front drawing puts the bare face left of its seated haunch.
+// Register both the picture and landmarks against the existing floor line.
+function registration(name, dressed, time, duration, flip) {
+  if (name !== "groom2") {
+    const scale = dressed ? 1.15 : 1;
+    return { x: dressed ? -.5 : -18.5, y: dressed ? -2.6 : 0, sx: scale, sy: scale };
+  }
+  const direction = flip ? -1 : 1;
+  const rest = 1 - ease(.014, .37, Math.min(time, duration - time));
+  return { x: dressed ? 0 : 2 * rest * direction, y: dressed ? -rest : 0,
+    sx: direction, sy: 1 + (dressed ? .086 : .026) * rest };
+}
+
+function anchors(layers, at) {
+  const points = {};
+  for (const { anchor, xy, opacity } of layers) {
+    if (!anchor || opacity < .5) continue;
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (let i = 0; i < xy.length; i += 2) {
+      l = Math.min(l, xy[i]); r = Math.max(r, xy[i]);
+      t = Math.min(t, xy[i + 1]); b = Math.max(b, xy[i + 1]);
+    }
+    points[anchor] = { x: at.x + (l + r) * at.sx / 2, y: at.y - (t + b) * at.sy / 2 };
+  }
+  // The hooded front drawing has the Y-shaped nose in the face texture.
+  if (!points.nose && points.head)
+    points.nose = { x: points.head.x + 1, y: points.head.y + 17 * at.sy };
+  return points;
+}
+
+// Keep the app's action clock and interruption rules. A new command should
+// finish the contact already in progress, without another stroke of the paw.
+function releaseTime(name, end, at, amount) {
+  if (name === "groom") return releasedAge(at, amount);
+  const tail = name === "groom2" ? .73 : name === "read" ? .77 : name === "pet" ? .68 : .46;
+  if (at < tail) return at * (1 - amount);
+  return end - Math.min(tail, end - at) * (1 - amount);
+}
+
+async function book(data, url, image) {
+  const [module, sheet] = await Promise.all([data, image(url.href)]);
+  return { data: module.default, image: sheet, pose: meshPlayer(module.default) };
+}
+
+export class DesktopPuppet extends Puppet {
+  async loadMotion(image) {
+    try {
+      const books = await Promise.all([
+        book(import("./art/motion-front.js"), new URL("./art/motion-front.webp", import.meta.url), image),
+        book(import("./art/motion-side.js"), new URL("./art/motion-side.webp", import.meta.url), image),
+      ]);
+      this.motionBooks = new Map(books.flatMap(b => Object.keys(b.data.moves).map(id => [id, b])));
+      this.nextRise = 0;
+      const fallback = () => { this.painter = softwarePainter(1.5); };
+      try { this.painter = gpuPainter(books, 2, fallback); } catch { fallback(); }
+      if (!this.painter) fallback();
+    } catch (error) {
+      // The original atlas is still complete even if optional sheets fail to decode.
+      this.motionBooks = null;
+      console.warn("FUTARI motion sheets unavailable", error);
+    }
+  }
+
+  animate(life, pose, dragging) {
+    if (!this.motionBooks || pose.turn || this.wear === "beehat" || this.accessories?.length) {
+      this.pickup = null;
+      return;
+    }
+    const state = life.state, face = life.face;
+    let name = state.kind, time = state.age;
+    if (dragging) {
+      name = "drag_hold";
+      time = Math.min(time, .65) + .35 * (1 - Math.cos(3 * Math.max(0, time - .65)));
+      this.pickup = time;
+    } else if (name === "landed" && this.pickup != null && time < .4) {
+      name = "standLift";
+      time = this.pickup < .45 ? this.pickup * (1 - time / .4) : 1.35 + .45 * time / .4;
+    } else {
+      this.pickup = null;
+      if (face.view !== (name === "groom2" ? "side" : "front")) return;
+      if (name === "stand") {
+        if (state !== this.rise) {
+          this.rise = state;
+          this.riseName = state.age <= .15 ? rises[this.nextRise++ % rises.length] : "stand";
+          state.duration = this.motionBooks.get(this.riseName).data.moves[this.riseName].seconds;
+        }
+        name = this.riseName;
+      }
+    }
+    const book = this.motionBooks.get(name);
+    if (!book) return;
+    if (state.release != null && !dragging) {
+      const amount = ease(0, state.releaseTime ?? .23, state.age - state.release);
+      time = releaseTime(name, book.data.moves[name].seconds, state.release, amount);
+    }
+    const flip = name === "groom2" && face.dir === 1;
+    try {
+      const dressed = this.wear === "bunnyhoodie";
+      const frame = book.pose(name, dressed, time);
+      const duration = book.data.moves[name].seconds;
+      // Ease the original seated eyes into the narrower spacing of the expression.
+      if (!dressed && !dragging && name !== "groom2") {
+        const rest = 1 - ease(.008, .24, Math.min(time, duration - time));
+        if (rest) for (const { iris, xy } of frame.layers) {
+          if (iris) for (let i = 0; i < xy.length; i += 2) xy[i] += (5 * iris - 1) * rest;
+        }
+      }
+      let canvas = this.painter(book, frame);
+      if (!canvas) {
+        this.painter = softwarePainter(1.5);
+        canvas = this.painter(book, frame);
+      }
+      const at = registration(name, dressed, time, duration, flip);
+      pose.motion = { name, time, flip, canvas, at, points: anchors(frame.layers, at) };
+    } catch (error) {
+      this.motionBooks = null;
+      console.warn("FUTARI motion playback unavailable", error);
+    }
+  }
+
+  landmark(name, face, pose, forced) {
+    return (!forced && pose.motion?.points[name]) || super.landmark(name, face, pose, forced);
+  }
+
+  draw(ctx, x, ground, size, face, pose, turn) {
+    if (!pose.motion || turn) return super.draw(ctx, x, ground, size, face, pose, turn);
+    const { canvas, at } = pose.motion;
+    ctx.save();
+    ctx.translate(x, ground);
+    ctx.scale(size / 220, size / 220);
+    ctx.translate(at.x, at.y);
+    ctx.scale(at.sx, at.sy);
+    ctx.drawImage(canvas, -185, -354, 370, 380);
+    ctx.restore();
+  }
+}
