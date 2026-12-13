@@ -109,6 +109,39 @@ async function checkMovement(rabbit) {
       if (Math.abs(gap - idle) > 1) throw Error("eye drift " + JSON.stringify({ name, age, idle, gap }));
     }
   }
+  // Check the rendered outline. The chin should slope down into the cheek
+  // when the paws separate, and the chest must not pop in as they land.
+  for (const hood of [false, true]) {
+    rabbit.dress(hood ? ["bunnyhoodie"] : []);
+    const face = { view: "side", dir: -1 };
+    function groom(age) {
+      const pose = { action: "groom2" };
+      rabbit.animate({ face, state: { kind: "groom2", age } }, pose, false);
+      ctx.clearRect(0, 0, 420, 420);
+      rabbit.draw(ctx, 210, 370, 220, face, pose);
+      return pose.motion.points.nose;
+    }
+    const nose = groom(34 / 60);
+    const lip = ctx.getImageData(Math.round(210 + nose.x), Math.round(370 + nose.y), 28, 35).data;
+    const depths = [1, 5, 8, 12].map(x => {
+      let y = 2;
+      while (y < 35 && lip[4 * (y * 28 + x) + 3] > 127) y++;
+      return y;
+    });
+    if (depths[3] < 20 || depths[3] - depths[0] < 5 || depths.some((d, i) => i && d < depths[i - 1]))
+      throw Error("notched chin " + JSON.stringify({ hood, depths }));
+    const chest = [];
+    for (let frame = 256; frame <= 265; frame++) {
+      groom(frame / 60);
+      const row = ctx.getImageData(80, 325, 130, 1).data;
+      let edge = 0;
+      while (edge < 130 && row[4 * edge + 3] < 128) edge++;
+      chest.push(edge);
+    }
+    if (chest.some((edge, i) => edge < 55 || edge > 74 || (i && Math.abs(edge - chest[i - 1]) > 4)))
+      throw Error("chest jump " + JSON.stringify({ hood, chest }));
+  }
+  rabbit.dress([]);
   rabbit.nextRise = next;
-  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions passed";
+  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions, chin and chest contours passed";
 }
