@@ -150,8 +150,22 @@ async function checkMovement(rabbit) {
       for (let i = 0; i < previous.length; i++) error += Math.abs(previous[i] - next[i]);
       if (error / previous.length > 1) throw Error("shoulder color jump " + JSON.stringify({ hood, cut }));
     }
+    // Compare the two end poses with a normal, breathing idle frame.
+    const idle = { action: "idle", height: 0, pitch: 0, squash: 0, breath: .7, ear: 0, blink: 0 };
+    ctx.clearRect(0, 0, 420, 420);
+    rabbit.draw(ctx, 210, 370, 220, face, idle);
+    const seated = ctx.getImageData(112, 167, 200, 206).data;
+    for (const age of [0, 4.5]) {
+      const pose = { ...idle, action: "groom2" };
+      rabbit.animate({ face, state: { kind: "groom2", age } }, pose, false);
+      ctx.clearRect(0, 0, 420, 420);
+      rabbit.draw(ctx, 210, 370, 220, face, pose);
+      const pixels = ctx.getImageData(112, 167, 200, 206).data;
+      if (!pose.motion || pixels.some((v, i) => v !== seated[i]))
+        throw Error("wash/idle mismatch " + JSON.stringify({ hood, age }));
+    }
   }
   rabbit.dress([]);
   rabbit.nextRise = next;
-  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions, chin, chest and shoulder color passed";
+  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions, chin, chest, shoulder color and idle match passed";
 }

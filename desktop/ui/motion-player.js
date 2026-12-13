@@ -1,6 +1,6 @@
 import { Puppet, ease } from "./vendor/motion.js";
 import { releasedAge } from "./vendor/groom.client.js";
-import { meshPlayer } from "./motion-mesh.js";
+import { alignSeatedSide, meshPlayer } from "./motion-mesh.js";
 import { gpuPainter } from "./motion-gl.js";
 import { softwarePainter } from "./motion-software.js";
 
@@ -127,13 +127,14 @@ export class DesktopPuppet extends Puppet {
       const dressed = this.wear === "bunnyhoodie";
       const frame = book.pose(name, dressed, time);
       const duration = book.data.moves[name].seconds;
+      const mix = name === "groom2" ? alignSeatedSide(frame.layers, dressed, time, duration) : 1;
       let canvas = this.painter(book, frame);
       if (!canvas) {
         this.painter = softwarePainter(1.5);
         canvas = this.painter(book, frame);
       }
       const at = registration(name, dressed, time, duration, flip);
-      pose.motion = { name, time, flip, canvas, at, points: anchors(frame.layers, at) };
+      pose.motion = { name, time, flip, canvas, at, mix, points: anchors(frame.layers, at) };
     } catch (error) {
       this.motionBooks = null;
       console.warn("FUTARI motion playback unavailable", error);
@@ -146,7 +147,37 @@ export class DesktopPuppet extends Puppet {
 
   draw(ctx, x, ground, size, face, pose, turn) {
     if (!pose.motion || turn) return super.draw(ctx, x, ground, size, face, pose, turn);
-    const { canvas, at } = pose.motion;
+    const { mix } = pose.motion;
+    if (mix === 1) return this.drawMesh(ctx, x, ground, size, pose.motion);
+    const seated = { action: "idle", height: 0, pitch: 0, squash: 0,
+      breath: pose.breath ?? 0, ear: pose.ear ?? 0, blink: pose.blink ?? 0 };
+    if (!mix) return super.draw(ctx, x, ground, size, face, seated);
+
+    // Mix premultiplied colors at screen resolution. A normal source-over
+    // crossfade would make the chest translucent on dark backgrounds.
+    const layer = this.washBlend ??= document.createElement("canvas").getContext("2d");
+    const { width, height } = ctx.canvas;
+    if (layer.canvas.width !== width) layer.canvas.width = width;
+    if (layer.canvas.height !== height) layer.canvas.height = height;
+    layer.clearRect(0, 0, width, height);
+    layer.save();
+    layer.setTransform(ctx.getTransform());
+    super.draw(layer, x, ground, size, face, seated);
+    layer.resetTransform();
+    layer.globalAlpha = mix;
+    layer.globalCompositeOperation = "destination-out";
+    layer.fillRect(0, 0, width, height);
+    layer.globalCompositeOperation = "lighter";
+    layer.setTransform(ctx.getTransform());
+    this.drawMesh(layer, x, ground, size, pose.motion);
+    layer.restore();
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(layer.canvas, 0, 0);
+    ctx.restore();
+  }
+
+  drawMesh(ctx, x, ground, size, { canvas, at }) {
     ctx.save();
     ctx.translate(x, ground);
     ctx.scale(size / 220, size / 220);

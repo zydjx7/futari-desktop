@@ -46,6 +46,29 @@ function pose(shape, joints, xy, lift, scale) {
   }
 }
 
+// The idle drawings have a rounder back and a lower tail than the wash rig.
+// Ease toward each outline before the first and last few frames use the idle art.
+export function alignSeatedSide(layers, hood, t, end) {
+  const amount = 1 - ease(.02, .22, Math.min(t, end - t));
+  if (!amount) return 1;
+  for (const { xy } of layers) {
+    for (let i = 0; i < xy.length; i += 2) {
+      const x = xy[i], y = xy[i + 1];
+      const tail = ease(47, 96, x);
+      const arch = ease(0, 56, y) * (1 - ease(80, 128, y));
+      const crown = ease(86, 129, y);
+      const muzzle = (1 - crown) * (1 - ease(-96, -68, x));
+      const dx = hood
+        ? (x + 39) * (.09 - .026 * crown) + 1.7 * ease(0, 58, x) - 11 * ease(77, 99, x) + 3.7 * muzzle
+        : .026 * (x + 65);
+      const dy = hood ? 2.5 * arch * ease(0, 60, x) - 11 * tail : -4.5 * tail;
+      xy[i] += amount * dx;
+      xy[i + 1] += amount * dy;
+    }
+  }
+  return ease(0, .074, t) * ease(.03, .117, end - t);
+}
+
 export function meshPlayer({ shapes, moves, fps, scale }) {
   const pieces = shapes.map(shape => ({
     ...shape, xy: new Float32Array(shape.uv.length), uv: new Float32Array(shape.uv),

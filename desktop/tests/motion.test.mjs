@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import front from "../ui/art/motion-front.js";
 import side from "../ui/art/motion-side.js";
-import { meshPlayer } from "../ui/motion-mesh.js";
+import { alignSeatedSide, meshPlayer } from "../ui/motion-mesh.js";
 
 test("bare and hood use the same clock, non-inverted triangles and planted feet", () => {
   let frames = 0;
@@ -15,6 +15,7 @@ test("bare and hood use the same clock, non-inverted triangles and planted feet"
         for (let n = 0; n <= Math.ceil(clip.seconds * book.fps); n++) {
           const time = Math.min(clip.seconds, n / book.fps);
           const { layers } = paint(name, dressed, time);
+          if (name === "groom2") alignSeatedSide(layers, dressed, time, clip.seconds);
           const state = name + "/" + dressed + "/" + n;
           assert.ok(layers.length > 2, state);
           let vertices = 0;
