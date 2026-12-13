@@ -47,6 +47,26 @@ async function checkMovement(rabbit) {
     }
   }
   if (checked.size !== 8 || count !== 64) throw Error("incomplete motion probe");
+  // The food marker must follow the side muzzle even when the seated
+  // nose and the grooming nose are crossfading.
+  let noses = 0;
+  for (const dir of [-1, 1]) {
+    for (const hood of [false, true]) {
+      rabbit.dress(hood ? ["bunnyhoodie"] : []);
+      const face = { view: "side", dir };
+      const state = { kind: "groom2" };
+      for (const age of [0, .018, .084, .094, .148, .94, 4.36, 4.402, 4.466, 4.49]) {
+        state.age = age;
+        const p = { action: state.kind };
+        rabbit.animate({ face, state }, p, false);
+        const { head, nose } = p.motion.points;
+        const reach = (nose.x - head.x) * dir;
+        if (!(reach > 25 && reach < 78))
+          throw Error("nose drift " + JSON.stringify({ dir, hood, age, reach }));
+        noses++;
+      }
+    }
+  }
   rabbit.dress([]);
   // Measure painted eye centres before the lids change. Keep the resting
   // atlas and the start and end of every front action on the same spacing.
@@ -90,5 +110,5 @@ async function checkMovement(rabbit) {
     }
   }
   rabbit.nextRise = next;
-  return count + " action/coat/size checks and 30 eye positions passed";
+  return count + " action/coat/size checks, 30 eye positions and " + noses + " nose positions passed";
 }

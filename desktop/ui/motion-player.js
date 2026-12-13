@@ -26,14 +26,26 @@ function registration(name, dressed, time, duration, flip) {
 
 function anchors(layers, at) {
   const points = {};
+  let noseWeight = 0;
   for (const { anchor, xy, opacity } of layers) {
-    if (!anchor || opacity < .5) continue;
+    if (!anchor || (opacity < .5 && anchor !== "nose")) continue;
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
     for (let i = 0; i < xy.length; i += 2) {
       l = Math.min(l, xy[i]); r = Math.max(r, xy[i]);
       t = Math.min(t, xy[i + 1]); b = Math.max(b, xy[i + 1]);
     }
-    points[anchor] = { x: at.x + (l + r) * at.sx / 2, y: at.y - (t + b) * at.sy / 2 };
+    const point = { x: at.x + (l + r) * at.sx / 2, y: at.y - (t + b) * at.sy / 2 };
+    // Blend the feeding target along with the two visible nose drawings.
+    if (anchor === "nose") {
+      noseWeight += opacity;
+      if (points.nose) {
+        const share = opacity / noseWeight;
+        points.nose.x += share * (point.x - points.nose.x);
+        points.nose.y += share * (point.y - points.nose.y);
+        continue;
+      }
+    }
+    points[anchor] = point;
   }
   // The hooded front drawing has the Y-shaped nose in the face texture.
   if (!points.nose && points.head)
