@@ -1,9 +1,16 @@
 name: FUTARI Desktop Windows
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      verify_published:
+        description: Check the published Windows app and signed UI through Settings
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
+    if: ${{ !inputs.verify_published }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -28,3 +35,24 @@ jobs:
           name: windows-x64
           path: desktop/dist/FUTARI-Desktop-Windows-x64.zip
           if-no-files-found: error
+
+  published:
+    if: inputs.verify_published
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node desktop/scripts/prepare.mjs
+      - name: Exercise the signed update in a fresh Windows profile and restart
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $url = "https://github.com/zydjx7/futari-desktop/releases/download/v$version/FUTARI-Desktop-Windows-x64.zip"
+          Invoke-WebRequest -Uri $url -OutFile desktop-win.zip
+          Expand-Archive desktop-win.zip -DestinationPath desktop/dist
+          node desktop/tests/windows-upgrade.mjs
