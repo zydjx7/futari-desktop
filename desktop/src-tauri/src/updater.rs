@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 // This shell splits movement from window layers. Earlier UI bundles implement
 // the four-state shortcut and include the outline atlases.
 const UI_GENERATION: &str = "0.2.8";
-const EMBEDDED_UI: &str = "2026.12.13.8";
+const EMBEDDED_UI: &str = "2026.12.14.1";
 pub const LIMIT: usize = 16 << 20;
 pub const ORIGIN: &str = if cfg!(windows) {
     "http://futari-ui.localhost"
@@ -430,12 +430,12 @@ mod tests {
     fn manual_install_ignores_stale_art_and_preserves_newer_updates() {
         let mut s = State {
             active: Some("2026.12.09.1".into()),
-            pending: Some("2026.12.13.10".into()),
+            pending: Some("2026.12.14.2".into()),
             failed: vec!["old-test".into()],
         };
         assert!(prefer_embedded(&mut s));
         assert_eq!(s.active, None);
-        assert_eq!(s.pending.as_deref(), Some("2026.12.13.10"));
+        assert_eq!(s.pending.as_deref(), Some("2026.12.14.2"));
         assert_eq!(s.failed, vec!["old-test"]);
         assert!(!prefer_embedded(&mut s));
         assert!(superseded("2026.12.13.2", "2026.12.13.10"));
@@ -445,7 +445,7 @@ mod tests {
         s.pending = Some(EMBEDDED_UI.into());
         assert!(prefer_embedded(&mut s));
         assert!(s.pending.is_none());
-        assert_eq!(s.active.as_deref(), Some("2026.12.13.10"));
+        assert_eq!(s.active.as_deref(), Some("2026.12.14.2"));
     }
 
     #[test]

@@ -8,7 +8,7 @@ base="${2:-0.2.13}"
 [[ "$mode" == prepared || "$mode" == published ]]
 tmp="$(mktemp -d)"
 repo=https://github.com/zydjx7/futari-desktop/releases/download
-version=2026.12.13.8
+version=2026.12.14.1
 profile="$HOME/Library/Application Support/app.futari.desktop/acceptance"
 cache="$profile/ui-cache/0.2.8"
 state="$cache/state.json"
@@ -110,7 +110,7 @@ done
 check "\"$version\""
 sleep 7
 check "\"$version\""
-for item in art/motion-front.webp art/motion-side.webp art/motion-front.js art/motion-side.js motion-player.js; do
+for item in art/motion-front.webp art/motion-side.webp art/motion-front.js art/motion-side.js motion-player.js motion-wardrobe.js gestures.js geometry.js stage.js; do
   cmp "$current/$item" "desktop/build/ui/$item"
 done
 echo "macOS $base applied $mode UI $version through Settings"
