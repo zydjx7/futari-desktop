@@ -275,9 +275,52 @@ void ft_present(intptr_t window,bool visible,bool active,bool top,bool desktop) 
         else [w orderFrontRegardless];
     });
 }
+// Reserve the top strip above the name field, leaving the close button clear.
+// A WebKit IPC round trip can outlive the original AppKit mouse-down event.
+// Keep this grab area in the shell so changing the signed UI cannot remove it.
+@interface FTNotebookGrip : NSView
+@end
+@implementation FTNotebookGrip {
+    NSPoint grab;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)dirty {
+    CGFloat x = NSMidX(self.window.contentView.bounds) - 15;
+    [[NSColor colorWithSRGBRed:.70 green:.60 blue:.47 alpha:1] setFill];
+    for (CGFloat y = 13; y <= 19; y += 6)
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x, y, 30, 1.5) xRadius:.75 yRadius:.75] fill];
+}
+- (void)resetCursorRects { [self addCursorRect:self.bounds cursor:NSCursor.openHandCursor]; }
+- (void)mouseDown:(NSEvent *)event { grab = event.locationInWindow; }
+- (void)mouseDragged:(NSEvent *)event {
+    NSWindow *window = self.window;
+    NSPoint cursor = screenPoint(event);
+    NSPoint origin = NSMakePoint(cursor.x - grab.x, cursor.y - grab.y);
+    for (NSScreen *display in NSScreen.screens) {
+        if (!NSPointInRect(cursor, display.frame)) continue;
+        NSRect area = display.visibleFrame;
+        origin.x = MAX(NSMinX(area), MIN(origin.x, NSMaxX(area) - window.frame.size.width));
+        origin.y = MAX(NSMinY(area), MIN(origin.y, NSMaxY(area) - window.frame.size.height));
+        break;
+    }
+    [window setFrameOrigin:origin];
+}
+@end
+static void installNotebookGrip(NSWindow *window) {
+    NSView *host = window.contentView;
+    for (NSView *v in host.subviews) if ([v isKindOfClass:FTNotebookGrip.class]) return;
+    CGFloat height = 28;
+    NSRect frame = NSMakeRect(0, host.isFlipped ? 0 : NSHeight(host.bounds)-height,
+                              MAX(0,NSWidth(host.bounds)-60), height);
+    FTNotebookGrip *grip = [[FTNotebookGrip alloc] initWithFrame:frame];
+    grip.autoresizingMask = NSViewWidthSizable | (host.isFlipped ? NSViewMaxYMargin : NSViewMinYMargin);
+    [host addSubview:grip positioned:NSWindowAbove relativeTo:nil];
+}
 void ft_card(intptr_t window,double x,double y){
     mainSync(^{
         NSWindow *w=(__bridge NSWindow *)(void *)window;
+        installNotebookGrip(w);
         NSRect f=w.frame, work=target().visibleFrame;
         f.origin.x=fmax(NSMinX(work),fmin(x-f.size.width/2,NSMaxX(work)-f.size.width));
         f.origin.y=fmax(NSMinY(work),fmin(y+8,NSMaxY(work)-f.size.height));

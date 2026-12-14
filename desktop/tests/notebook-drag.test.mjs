@@ -26,3 +26,12 @@ test("only the notebook can ask Tauri to drag its window", () => {
   }
   assert.deepEqual(windows,["card"]);
 });
+
+test("Mac mounts the native drag grip when the notebook opens", () => {
+  const mac = read("src-tauri/src/platform/appkit.m");
+  const grip = mac.match(/@implementation FTNotebookGrip\b([\s\S]*?)@end/);
+  assert.ok(grip, "missing native drag grip");
+  for (const method of ["mouseDown:", "mouseDragged:", "setFrameOrigin:"])
+    assert.ok(grip[1].includes(method),method);
+  assert.match(mac, /void ft_card\([^}]+installNotebookGrip\(w\)/);
+});
