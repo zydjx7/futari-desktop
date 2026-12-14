@@ -1,3 +1,4 @@
+import { canRelayGesture } from "./gestures.js";
 import { furnitureChannel } from "./furniture-channel.js";
 import { applyLegacyMatte, savedPose, extraPose, listenLegacyGesture, requestId } from "./legacy-ui.js";
 import art from "./vendor/layout.js";
@@ -1673,7 +1674,7 @@ function handleHover(x, y, now) {
 }
 
 listenLegacyGesture(key => {
-  if (view?.visible && !view.albumMoments?.includes(key === "chin" ? "binky" : key) && !view.camera && !view.selecting) act(key);
+  if (canRelayGesture(view,key)) playGesture(key);
 });
 
 await listen("mic-sound", ({ payload: loud }) => {
@@ -1684,7 +1685,9 @@ await listen("mic-sound", ({ payload: loud }) => {
   play();
 });
 
-await listen("gesture", ({ payload: key }) => {
+await listen("gesture", ({ payload: key }) => playGesture(key));
+
+function playGesture(key) {
   if (key === "drop") {
     if (propDrag) {
       const {name,position} = propDrag;
@@ -1728,7 +1731,7 @@ await listen("gesture", ({ payload: key }) => {
     life.issue(eat ? snackTask(food) : {key});
   }
   play();
-});
+}
 
 await listen("desktop-ground", ({ payload: [px, py] }) => {
   if (!view?.visible || view.camera || view.selecting) return;

@@ -1,4 +1,4 @@
-import { gestureGroups } from "./gestures.js";
+import { canRelayGesture, gestureGroups } from "./gestures.js";
 import { el, button, sheetContents } from "./vendor/drawers.js";
 import { icon } from "./vendor/stationery.js";
 import catalog from "./vendor/catalog.js";
@@ -649,7 +649,14 @@ async function command(e) {
       if (extraPose(it) && !view.albumMoments?.includes(it === "chin" ? "binky" : it)) {
         if (view.settings.mode === "hidden") throw Error("小兔现在处于隐身状态，先切回桌面或陪工模式吧");
         sendLegacyGesture(it);
-      } else await opt("gesture", it);
+      } else {
+        try {
+          await opt("gesture", it);
+        } catch (error) {
+          if (String(error) !== "没有这个动作" || !canRelayGesture(view,it)) throw error;
+          sendLegacyGesture(it);
+        }
+      }
       return;
     } else if (["mode", "patrol"].includes(a)) await opt(a, it);
     else if (["folder", "refresh", "close-sheet"].includes(a))

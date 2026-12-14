@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { gestureGroups } from "../ui/gestures.js";
+import { canRelayGesture, gestureGroups } from "../ui/gestures.js";
 import front from "../ui/art/motion-front.js";
 import side from "../ui/art/motion-side.js";
 
@@ -20,4 +20,13 @@ test("the native allowlist accepts all notebook actions", () => {
   const products = JSON.parse(readFileSync(new URL("../src-tauri/catalog.json",import.meta.url)));
   const all = ids(Object.keys(products));
   assert.deepEqual(new Set(all),new Set([...allowed.matchAll(/"([^"]+)"/g)].map(m => m[1])));
+});
+
+test("older desktop shells can relay only the currently available notebook gestures", () => {
+  const v = {visible:true, settings:{mode:"overlay",sleep_nest:null}, placed:["cage"]};
+  for (const id of ids(v.placed)) assert.ok(canRelayGesture(v,id),id);
+  for (const id of ["drop","feed:apple","tent","ball","",null]) assert.equal(canRelayGesture(v,id),false);
+  for (const state of [{camera:true},{selecting:true},{visible:false},{settings:{mode:"hidden"}},
+    {settings:{mode:"overlay",sleep_nest:"knitbed"}}])
+    assert.equal(canRelayGesture({...v,...state},"drag_hold"),false);
 });

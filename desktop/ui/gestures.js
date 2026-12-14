@@ -29,3 +29,11 @@ export function gestureGroups({settings, placed}) {
   if (settings.mode !== "hidden" && available.length) groups.push(["和道具玩",available]);
   return groups;
 }
+
+// 0.2.16 and earlier have a shorter native menu. Only forward actions that
+// appear in the current notebook. Internal commands such as drop never qualify.
+export function canRelayGesture(view, key) {
+  return Boolean(view?.visible && !view.camera && !view.selecting &&
+    view.settings.mode !== "hidden" && !view.settings.sleep_nest &&
+    gestureGroups(view).some(([,items]) => items.some(([id]) => id === key)));
+}

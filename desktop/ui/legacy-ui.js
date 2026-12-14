@@ -32,6 +32,6 @@ export function listenLegacyGesture(run) {
   // WebKit subscribes this window to storage events on its first storage access.
   localStorage.getItem(gestureKey);
   window.addEventListener("storage", event => {
-    if (event.key === gestureKey && extraPose(event.newValue)) run(event.newValue);
+    if (event.key === gestureKey && event.newValue) run(event.newValue);
   });
 }
