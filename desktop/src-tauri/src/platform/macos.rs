@@ -70,6 +70,8 @@ extern "C" fn receive(kind: i32, x: f64, y: f64) {
         9 => NativeEvent::Lock(x != 0.),
         10 => NativeEvent::Tick,
         11 => { let (x,y) = point(); NativeEvent::Ground(x,y) }
+        12 => { let (x,y) = point(); NativeEvent::Hover(x,y) }
+        13 => NativeEvent::HoverEnd,
         _ => return,
     };
     if let Some(tx) = EVENTS.get() {

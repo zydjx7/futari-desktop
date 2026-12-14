@@ -2,6 +2,8 @@
 
 焦糖兔是一个可以离线饲养的 Windows 和 macOS 桌宠。轻点兔子可以摸摸它的头，双击它就能翻开手账，喂它吃草、给它摆窝，或挑一张陪工时用的场景壁纸。[FUTARI 网页版源码](https://github.com/zydjx7/futari-web)
 
+此本地修复版基于 0.2.16。下面的公开下载链接仍指向原始发行版。
+
 ## 下载与启动
 
 | 系统 | 下载 | 启动方式 |
@@ -9,7 +11,7 @@
 | Windows x64 | [Windows 0.2.16 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.16/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
 | macOS 12 及以上 | [macOS 0.2.16 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.16/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-桌宠 0.2.16 内置资源 2026.12.13.8。裸兔和白色连帽衫可看到三种起身高度、捧脸洗耳、侧面洗脸、慢眨打盹、摸头弯眼和拖动挤眼。叠穿其他配饰时沿用已有动作，保留服饰位置。
+桌宠 0.2.16 内置资源 2026.12.13.8。裸兔和白色连帽衫可看到三种起身高度、捧脸洗耳、侧面洗脸、慢眨打盹、摸头弯眼和拖动挤眼。衣橱允许的 32 种搭配（含裸兔）都支持这些动作。配饰随头部骨骼移动，洗脸时前爪会遮住配饰。
 
 双击兔子打开手账，在「设置」里选「检查并更新」。旧版先点「检查更新」，再点「发现新内容，刷新兔窝生效」。云端兔窝从 0.2.8 起支持资源更新，本机自养从 macOS 0.2.9 或 Windows 0.2.11 起支持。更早的版本可退出桌宠后安装上方的完整包。
 

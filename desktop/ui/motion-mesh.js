@@ -92,6 +92,6 @@ export function meshPlayer({ shapes, moves, fps, scale }) {
       pose(mesh, joints, mesh.xy, light, scale);
       layers.push(mesh);
     }
-    return { layers, light };
+    return { layers, light, joints };
   };
 }

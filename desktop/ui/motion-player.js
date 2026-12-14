@@ -1,3 +1,4 @@
+import { paintWardrobe } from "./motion-wardrobe.js";
 import { Puppet, ease } from "./vendor/motion.js";
 import { releasedAge } from "./vendor/groom.client.js";
 import { alignSeatedSide, meshPlayer } from "./motion-mesh.js";
@@ -69,7 +70,7 @@ async function book(data, url, image) {
 
 export class DesktopPuppet extends Puppet {
   get frontEyeOffset() {
-    return this.motionBooks && !this.wear && !this.accessories?.length ? seatedEyes : null;
+    return this.motionBooks && this.wear !== "bunnyhoodie" ? seatedEyes : null;
   }
 
   async loadMotion(image) {
@@ -91,7 +92,7 @@ export class DesktopPuppet extends Puppet {
   }
 
   animate(life, pose, dragging) {
-    if (!this.motionBooks || pose.turn || this.wear === "beehat" || this.accessories?.length) {
+    if (!this.motionBooks || pose.turn) {
       this.pickup = null;
       return;
     }
@@ -110,7 +111,7 @@ export class DesktopPuppet extends Puppet {
       if (name === "stand") {
         if (state !== this.rise) {
           this.rise = state;
-          this.riseName = state.age <= .15 ? rises[this.nextRise++ % rises.length] : "stand";
+          this.riseName = rises.includes(state.rise) ? state.rise : state.age <= .15 ? rises[this.nextRise++ % rises.length] : "stand";
           state.duration = this.motionBooks.get(this.riseName).data.moves[this.riseName].seconds;
         }
         name = this.riseName;
@@ -128,11 +129,12 @@ export class DesktopPuppet extends Puppet {
       const frame = book.pose(name, dressed, time);
       const duration = book.data.moves[name].seconds;
       const mix = name === "groom2" ? alignSeatedSide(frame.layers, dressed, time, duration) : 1;
-      let canvas = this.painter(book, frame);
-      if (!canvas) {
+      const canvas = paintWardrobe(this,book,frame,name,(source,part) => {
+        const painted = this.painter(source,part);
+        if (painted) return painted;
         this.painter = softwarePainter(1.5);
-        canvas = this.painter(book, frame);
-      }
+        return this.painter(source,part);
+      });
       const at = registration(name, dressed, time, duration, flip);
       pose.motion = { name, time, flip, canvas, at, mix, points: anchors(frame.layers, at) };
     } catch (error) {

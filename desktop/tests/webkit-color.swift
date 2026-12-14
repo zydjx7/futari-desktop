@@ -5,7 +5,8 @@ import WebKit
 final class Probe: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let exercise = try! String(contentsOfFile: "desktop/tests/motion-smoke.js", encoding: .utf8)
-        webView.callAsyncJavaScript(exercise + "\n" + """
+        let wardrobe = try! String(contentsOfFile: "desktop/tests/wardrobe.js", encoding: .utf8)
+        webView.callAsyncJavaScript(wardrobe + "\n" + exercise + "\n" + """
             const {drawFurnishing, loadGoods} = await import('/vendor/stationery.js');
             await loadGoods().decode();
             const canvas = document.createElement('canvas');
@@ -58,7 +59,7 @@ final class Probe: NSObject, WKNavigationDelegate {
             const rabbit = new DesktopPuppet(atlas, layout, { ...actions, image: limbs, extensionImage, accessoriesImage });
             await rabbit.loadMotion(image);
             const result = await checkMovement(rabbit);
-            return 'WKWebView sRGB fur, transparent background and warm night glow passed. ' + result;
+            return 'WKWebView sRGB fur, transparent background and warm night glow passed. ' + result + '. ' + await checkWardrobe(rabbit);
             """, arguments: [:], in: nil, in: .page) { result in
                 switch result {
                 case .success(let value): print(value); exit(0)

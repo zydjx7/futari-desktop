@@ -26,6 +26,7 @@ const durations = {
   binky: 1.25,
   chin: 1.55,
   read: 4.6,
+  drag_hold: 1.8,
   alert: 1.65,
   startle: 1.25,
   tilt: 2.4
@@ -139,6 +140,8 @@ export class RabbitLife {
   }
   begin(task) {
     this.pending = null;
+    // A request may wait for a turn. Keep its height with this task only.
+    this.requestedRise = task.key === "stand" ? task.rise : undefined;
     this.autoRest = task.autoRest;
     this.follow = task.follow;
     if (task.x != null) {
@@ -177,6 +180,7 @@ export class RabbitLife {
       if (["groom", "groom2", "eat", "nudge", "tunnel"].includes(next))
         this.restBias = next === "groom2" ? "groom" : next;
       this.state = { kind: next, age: 0, duration: next === "sniff" && this.follow === "eat" ? .8 : durations[next] };
+      if (next === "stand") this.state.rise = this.requestedRise;
       if (next === "dig") this.state.digAngle = pick([-7.5, 0, 7.5]);
     }
     else this.stay();

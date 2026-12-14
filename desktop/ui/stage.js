@@ -22,10 +22,10 @@ import { canvasToBase64, savePolaroidPrint } from "./album-bridge.js";
 import { handleShortcut } from "./shortcuts.js";
 import {
   desktopSize,
-  nestDestination,
-  nestRestFraction,
+  nestDestination, isNest, occupiedShelter,
+  nestRestFraction, nestRestX,
   alphaRuns,
-  alphaRunsBox,
+  alphaRunsBox, combineHits, hitContains,
   rabbitPortrait,
   field,
   location,
@@ -69,8 +69,25 @@ function separateFurniture() {
 }
 
 // Transmit small transparent tiles on layout changes. Only the stage owns animation and geometry.
+let floatingShelter = null;
+let shelterTile = null;
+let shelterHit = null;
+let desktopHit = null;
+function restoreFurnitureInput() {
+  if (desktopHit && separateFurniture() && !view.selecting && !propDrag)
+    invoke("update_hit",{hit:desktopHit,furniture:true}).catch(console.error);
+}
+let draggedTile = null;
 function sendFurniture() {
+  draggedTile?.remove();
+  draggedTile = null;
+  shelterHit = null;
+  shelterTile?.remove();
+  shelterTile = null;
   const tiles = [];
+  const desktopHits = [];
+  const dpr = devicePixelRatio || 1;
+  const preview = isMac && view?.settings.mode === "overlay" ? propDrag?.name : null;
   if (separateFurniture()) {
     for (const o of [...things].sort((a,b) => a.z-b.z)) {
       if (o.name === "lamp") continue;
@@ -89,29 +106,34 @@ function sendFurniture() {
       if (o.name === "tunnel") c.drawImage(sprites.back, o.x,o.y,o.w,o.h);
       if (o.name === "ball") o.shape = willowShape(o.x+o.w/2,o.base,o.w,ballAngle);
       groundThing(c,o);
+      // During a drag AppKit retains the original mouse-down target until
+      // release. Show the moving item above other apps without moving that panel.
+      const lifted = o.name === floatingShelter;
+      if (lifted || o.name === preview) {
+        if (lifted) {
+          tile.dataset.shelter = o.name;
+          shelterTile = tile;
+        } else draggedTile = tile;
+        Object.assign(tile.style, {left:x+"px",top:y+"px",width:width+"px",height:height+"px"});
+        pet.before(tile);
+        if (propDrag) continue;
+      }
+      const pixels = c.getImageData(0,0,tile.width,tile.height);
+      if (!propDrag) {
+        o.hit = {x: Math.round(x*dpr), y: Math.round(y*dpr),
+          ...alphaRunsBox(pixels.data,pixels.width,pixels.height,width,height,dpr)};
+        if (lifted) shelterHit = o.hit;
+        else desktopHits.push(o.hit);
+      }
+      if (lifted) continue;
       const tree = o.name === "xmastree" && currentLight !== "day"
         ? {x:o.x-x,y:o.y-y,w:o.w,h:o.h,age:life.clock-(o.touched??-10),light:currentLight} : undefined;
-      tiles.push({x,y,width,height,tree,pixels:c.getImageData(0,0,tile.width,tile.height)});
+      tiles.push({x,y,width,height,tree,pixels});
     }
   }
   publishFurniture({tiles});
-  if (!separateFurniture()) return;
-  // A second pixel-shaped input surface stays with these tiles at desktop level.
-  // Empty desktop and windows covering a furnishing keep their native mouse input.
-  const dpr = devicePixelRatio || 1;
-  const rows = [];
-  for (const {x,y,width,height,pixels} of tiles) {
-    const shape = alphaRunsBox(pixels.data,pixels.width,pixels.height,width,height,dpr);
-    for (const [l,t,r,b] of shape.rows) rows.push([l+Math.round(x*dpr),t+Math.round(y*dpr),
-      r+Math.round(x*dpr),b+Math.round(y*dpr)]);
-  }
-  const x = rows.reduce((v,r) => Math.min(v,r[0]),Infinity);
-  const y = rows.reduce((v,r) => Math.min(v,r[1]),Infinity);
-  const hit = rows.length ? {
-    x,y,w:rows.reduce((v,r)=>Math.max(v,r[2]-x),1),h:rows.reduce((v,r)=>Math.max(v,r[3]-y),1),
-    rows:rows.map(([l,t,r,b]) => [l-x,t-y,r-x,b-y]),
-  } : {x:0,y:0,w:1,h:1,rows:[]};
-  invoke("update_hit",{hit,furniture:true}).catch(console.error);
+  desktopHit = separateFurniture() && !propDrag ? combineHits(desktopHits) : null;
+  restoreFurnitureInput();
 }
 
 function propSprite(fn, x, y, w, h, grain) {
@@ -311,7 +333,7 @@ async function refreshSatiety() {
   } catch { /* Keep the last room reading while offline. */ }
 }
 
-const isNest = name => ["bed","toastbed","knitbed","lacebed","earbed"].includes(name);
+
 
 const visits = placementVisits();
 function approach(obj, task) {
@@ -400,8 +422,9 @@ function layout() {
       let minBase = area.wy+(height-foot)/h, maxBase = area.wy+area.wh-foot/h;
       if (isNest(name)) {
         // Keep the resting point inside RabbitLife's reachable floor at screen edges.
-        const center = clamp((left+width/2)/w,.07,.93);
-        left = clamp(center*w-width/2,area.wx*w,(area.wx+area.ww)*w-width);
+        const offsetX = width * nestRestX(name);
+        const center = clamp((left+offsetX)/w,.07,.93);
+        left = clamp(center*w-offsetX,area.wx*w,(area.wx+area.ww)*w-width);
         const contactOffset = (height * (1 - nestRestFraction(name)) - foot) / h;
         minBase = Math.max(minBase,scene.floor(center)+contactOffset);
         maxBase = Math.min(maxBase,.952+contactOffset);
@@ -417,7 +440,10 @@ function layout() {
     }
     things.push({
       name,
-      z: ["openbook","tent","cage","bed","mat","toastbed","knitbed","lacebed","earbed"].includes(name) ? z - 0.155 : z,
+      // A large basket can span more than the default depth margin.
+      // Keep its cushion behind the rabbit even on a short display.
+      z: isNest(name) ? Math.min(z - .155, (bottom - height * (1 - nestRestFraction(name))) / h - .001)
+        : ["openbook","tent","cage","mat"].includes(name) ? z - .155 : z,
       x: left ?? (name === "ball" ? (ballX ?? x) : x) * w - width / 2,
       y: bottom - height,
       w: width,
@@ -1094,7 +1120,7 @@ const camera = createCamera(
 
 async function apply(v) {
   const prev = view;
-  if (propDrag && (v.camera || v.selecting || prev?.settings.mode !== v.settings.mode ||
+  if (propDrag && (v.camera || v.selecting || (prev?.visible && !v.visible) || prev?.settings.mode !== v.settings.mode ||
       !v.placed.includes(propDrag.name))) propDrag=null;
   view = v;
   visits.update(v.placed);
@@ -1103,6 +1129,12 @@ async function apply(v) {
   sel.hidden = !v.selecting;
   cameraHost.hidden = !(v.visible && v.camera);
   if (!v.camera && camera.isOpen()) camera.close();
+  if (draggedTile && !propDrag) { draggedTile.remove(); draggedTile = null; }
+  if (floatingShelter && (!v.visible || v.selecting || v.camera || v.settings.mode !== "overlay" ||
+      !v.placed.includes(floatingShelter))) {
+    floatingShelter = null;
+    sendFurniture();
+  }
   if (!v.visible || v.selecting) stop();
 
   cameraHost.classList.toggle("desktop-camera", v.desktopCamera);
@@ -1198,6 +1230,11 @@ async function apply(v) {
       JSON.stringify(prev?.placed) !== JSON.stringify(v.placed))
   ) {
     layout();
+  } else if (isMac && scene && separateFurniture() && !propDrag && !v.selecting) {
+    // The furniture window can become visible after its first layout, or
+    // regain input after unlocking or leaving area selection.
+    if (desktopHit) restoreFurnitureInput();
+    else layout();
   }
 
   if (view?.visible && !view.selecting) {
@@ -1213,7 +1250,7 @@ function tick(t) {
   const wait = life.state.kind === "groom2" ? 16 : life.state.kind === "idle" ? 65 : 32;
   if (!previous || t - previous >= wait) {
     if (
-      above &&
+      above && !life.held && !dragActive && !propDrag && !sleepingNest &&
       life.clock - aboveAt >= 0.22 &&
       ["idle", "listen", "tilt", "sniff", "groom"].includes(
         life.state.kind,
@@ -1276,6 +1313,13 @@ function draw(t) {
   const log = scene ? things.find((o) => o.name === "tunnel") : null;
   let z = life.y;
   ({ x, ground, size: side, z } = tunnelPlacement(log, x, ground, side, z, p));
+  if (isMac && !propDrag && separateFurniture() && view.settings.mode === "overlay") {
+    const shelter = occupiedShelter(things, x, ground, sleepingNest, floatingShelter);
+    if (shelter !== floatingShelter) {
+      floatingShelter = shelter;
+      sendFurniture();
+    }
+  }
   ({ground,size:side} = shelterPlacement(things,x,ground,side));
   if (p.foreSlip) {
     const span = scene
@@ -1502,7 +1546,7 @@ function draw(t) {
   if (
     !view.camera &&
     !view.selecting &&
-    !sending &&
+    !sending && !propDrag &&
     t - lastHit >= 45
   ) {
     lastHit = t;
@@ -1522,6 +1566,7 @@ function draw(t) {
         view.atFurniture ? (u,v) => things.some(o => o.z > z && hidesPixel(ox+u*extent,oy+v*extent,o)) : null,
       );
       hit = { x: Math.round(ox * ratio), y: Math.round(oy * ratio), ...region };
+      if (shelterHit) hit = combineHits([hit,shelterHit]);
     } else {
       let minX = ox,
         minY = oy,
@@ -1604,7 +1649,7 @@ window.addEventListener("resize", () => {
 await listen("desktop-view", (e) => apply(e.payload));
 
 function handleHover(x, y, now) {
-  if (!figure || reduced.matches || occupied()) return;
+  if (!figure || reduced.matches || occupied() || dragActive || life.held || propDrag || sleepingNest) return;
   const prev = lastPointer;
   const speed = prev
     ? Math.hypot(x - prev.x, y - prev.y) / Math.max(8, now - prev.now)
@@ -1644,6 +1689,7 @@ await listen("gesture", ({ payload: key }) => {
     if (propDrag) {
       const {name,position} = propDrag;
       propDrag = null;
+      lastShape = "";
       if (position) {
         const layouts = view.settings.furnishings ??= {};
         const previous = layouts[name];
@@ -1659,7 +1705,16 @@ await listen("gesture", ({ payload: key }) => {
     if (dragActive && dragOffset) life.dropped();
     dragOffset = null;
     dragActive = false;
-  } else if (["tunnel", "ball", "bed", "bowl"].includes(key)) {
+  } else if (["stand", "standHalf", "standLift"].includes(key)) {
+    life.issue({key:"stand", rise:key});
+  } else if (key === "walk" || key === "leap") {
+    const distance = key === "walk" ? .09 : .19;
+    life.go(life.x + (life.x > .5 ? -distance : distance), life.y, null, key === "walk" ? "walk" : "hop");
+  } else if (key === "heart") {
+    life.appleHeartAt = life.earAt = life.clock;
+  } else if (key === "startle" && reduced.matches) {
+    life.issue({key:"alert"});
+  } else if (Object.hasOwn(furnishingSize,key) || ["tunnel", "ball", "bed", "bowl"].includes(key)) {
     if (key === "bed") {
       const nest = things.find(o => isNest(o.name));
       if (nest) act(nest.name);
@@ -1696,6 +1751,11 @@ await listen("stage-click", ({ payload: [px, py] }) => {
   if (pick) handlePick(pick, cx, cy);
 });
 
+await listen("stage-hover-end", () => {
+  above = false;
+  lastPointer = null;
+});
+
 await listen("stage-hover", ({ payload: [px, py] }) => {
   if (view?.playMode || view?.selecting || view?.camera) return;
   const ratio = devicePixelRatio || 1;
@@ -1707,9 +1767,18 @@ await listen("drag-start", ({ payload: [px, py] }) => {
   const cx = px / ratio,
     cy = py / ratio;
   if (view?.camera || view?.selecting) return;
+  above = false;
   dragActive = view?.visible && hitsRabbit(cx, cy);
-  const obj = !dragActive && [...things].sort((a,b)=>b.z-a.z).find(o =>
-    view.placed.includes(o.name) && propAt(cx,cy,o));
+  // Resolve the same painted pixels that accepted the press. A transparent
+  // corner of one tile must never steal a drag from the item underneath.
+  const items = dragActive ? [] : things.filter(o => view.placed.includes(o.name)).reverse().sort((a,b) =>
+    Number(b.name === floatingShelter) - Number(a.name === floatingShelter) || b.z-a.z
+  );
+  const obj = items.find(o => o.hit ? hitContains(o.hit,px,py) : propAt(cx,cy,o)) ??
+    // The native panel already checked the painted mask. Allow a pixel of
+    // rounding at Retina edges and the outer rim of desktop-mode props.
+    items.find(o => o.hit ? hitContains(o.hit,px-1,py) || hitContains(o.hit,px,py-1) ||
+      hitContains(o.hit,px-1,py-1) : cx>=o.x && cx<o.x+o.w && cy>=o.y && cy<o.y+o.h);
   propDrag = obj ? {name:obj.name, dx:obj.x+obj.w/2-cx, dy:obj.base-cy,
     position:view.settings.furnishings?.[obj.name]?.position} : null;
   if (obj?.name === "ball") rolling = null;
@@ -1728,7 +1797,7 @@ await listen("drag-pet", ({ payload: [x, y] }) => {
     if (!propDrag.scheduled) {
       const draft = propDrag;
       draft.scheduled = true;
-      requestAnimationFrame(() => { draft.scheduled = false; layout(); });
+      requestAnimationFrame(() => { draft.scheduled = false; if (propDrag === draft) layout(); });
     }
     return;
   }

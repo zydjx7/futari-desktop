@@ -34,13 +34,15 @@ void ft_screen(intptr_t window, FTScreen *out) {
 void ft_cursor(double *x,double *y) {
     mainSync(^{NSPoint p=NSEvent.mouseLocation; *x=p.x; *y=p.y;});
 }
-static void pointerEvent(int code) {
-    NSPoint p=NSEvent.mouseLocation;
-    notifyRust(code,p.x,p.y);
+// Use the event's position, not the current cursor: WebKit can be a few
+// frames behind when the user grabs a thin edge and moves quickly.
+static NSPoint screenPoint(NSEvent *event) {
+    return [event.window convertPointToScreen:event.locationInWindow];
 }
 @interface FTHitView : NSView {
     BOOL dragging, pressed;
-    NSPoint start;
+    NSPoint start, lastHover;
+    BOOL hovering;
 }
 @property(nonatomic,strong) NSData *runs;
 @property(nonatomic,strong) NSTimer *timer;
@@ -64,23 +66,30 @@ static void pointerEvent(int code) {
 }
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
 - (void)mouseDown:(NSEvent *)event {
-    if(event.clickCount==2){pressed=NO;pointerEvent(5);return;}
-    pressed=YES;dragging=NO;start=NSEvent.mouseLocation;
+    start=screenPoint(event);
+    if(event.clickCount==2){pressed=NO;notifyRust(5,start.x,start.y);return;}
+    pressed=YES;dragging=NO;
 }
-- (void)mouseDragged:(NSEvent *)event {
-    NSPoint now=NSEvent.mouseLocation;
+- (void)movePress:(NSEvent *)event {
     if(!pressed) return;
+    NSPoint now=screenPoint(event);
     if(!dragging && hypot(now.x-start.x,now.y-start.y)>4) {
         dragging=YES;notifyRust(6,start.x,start.y);
     }
-    if(dragging)pointerEvent(7);
+    if(dragging)notifyRust(7,now.x,now.y);
 }
+- (void)mouseDragged:(NSEvent *)event { [self movePress:event]; }
 - (void)mouseUp:(NSEvent *)event {
-    if(pressed && dragging)pointerEvent(7);
-    if(pressed)pointerEvent(dragging ? 8 : 4);
+    // A short flick can finish before AppKit delivers a mouseDragged event.
+    [self movePress:event];
+    if(pressed)notifyRust(dragging ? 8 : 4,start.x,start.y);
     pressed=NO;dragging=NO;
+    [self refreshHit];
 }
-- (void)rightMouseDown:(NSEvent *)event {pointerEvent(5);}
+- (void)rightMouseDown:(NSEvent *)event {
+    NSPoint p=screenPoint(event);
+    notifyRust(5,p.x,p.y);
+}
 - (void)refreshHit {
     BOOL hit = pressed;
     if (self.surface.visible && self.runs.length && !hit) {
@@ -91,11 +100,26 @@ static void pointerEvent(int code) {
         for(NSUInteger i=0;i<self.runs.length/sizeof(*r);i++)
             if(x>=r[i][0] && x<r[i][2] && y>=r[i][1] && y<r[i][3]){hit=YES;break;}
     }
+    // Reuse the hit panel clock. Include the air above the ears without
+    // taking clicks from the browser or observing system-wide mouse events.
+    if (self.window == hitPanel) {
+        NSPoint cursor = NSEvent.mouseLocation;
+        NSRect area = NSInsetRect(self.window.frame, -5, -self.window.frame.size.height * .32);
+        BOOL near = !pressed && !interactive && NSPointInRect(cursor, area) &&
+            (self.surface.level >= NSFloatingWindowLevel || desktopActive);
+        if (near && (!hovering || !NSEqualPoints(cursor,lastHover))) {
+            notifyRust(12,cursor.x,cursor.y);
+            lastHover=cursor;
+        } else if (!near && hovering) {
+            notifyRust(13,0,0);
+        }
+        hovering=near;
+    }
     self.window.ignoresMouseEvents=!hit;
 }
 - (void)clearHit {
-    if(dragging)pointerEvent(8);
-    pressed=dragging=NO;
+    if(dragging)notifyRust(8,0,0);
+    pressed=dragging=hovering=NO;
     [self.timer invalidate];self.timer=nil;self.runs=nil;
     self.window.ignoresMouseEvents=YES;[self.window orderOut:nil];
 }

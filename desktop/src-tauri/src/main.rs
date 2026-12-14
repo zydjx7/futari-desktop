@@ -509,6 +509,10 @@ fn event(app: &AppHandle, e: NativeEvent) {
             let d = a.core().display;
             let _ = app.emit_to("stage", "stage-hover", [x - d.screen.x, y - d.screen.y]);
         }
+        #[cfg(target_os = "macos")]
+        NativeEvent::HoverEnd => {
+            let _ = app.emit_to("stage", "stage-hover-end", ());
+        }
         NativeEvent::DragStart(x, y) => {
             let d = a.core().display;
             let _ = app.emit_to("stage", "drag-start", [x - d.screen.x, y - d.screen.y]);
@@ -722,7 +726,10 @@ fn set_option(app: AppHandle, option: Setting) -> Result<()> {
             const ALLOWED: &[&str] = &[
                 "pet", "stand", "alert", "bellynap", "roundnap", "groom2", "dig", "chin", "binky", "tilt", "sniff", "listen",
                 "peek", "back", "loaf", "sploot", "flop", "stretch",
-                "tunnel", "ball", "bed", "bowl",
+                "groom", "read", "drag_hold", "standLift", "standHalf", "nibble",
+                "startle", "heart", "walk", "leap",
+                "tunnel", "ball", "bed", "bowl", "tent", "cage", "mat", "applewood",
+                "openbook", "bell", "teaset", "xmastree", "giftbox", "rockinghorse", "lantern",
             ];
             if !ALLOWED.contains(&key.as_str()) {
                 return Err("没有这个动作".into());

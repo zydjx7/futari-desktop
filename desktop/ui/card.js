@@ -1,3 +1,4 @@
+import { gestureGroups } from "./gestures.js";
 import { el, button, sheetContents } from "./vendor/drawers.js";
 import { icon } from "./vendor/stationery.js";
 import catalog from "./vendor/catalog.js";
@@ -282,34 +283,21 @@ function paint() {
     if (cloudProblem)
       page.prepend(el("small", "上次同步的内容 · 恢复网络后会自动更新"));
     if (tab === "bag" && !detail) {
-      const poses = [
-        ["gesture", "摸头", "pet"],
-        ["gesture", "站立张望", "stand"],
-        ["gesture", "警觉竖耳", "alert"],
-        ...(hasSleepNest ? [["gesture", "团身闭眼睡", "roundnap"], ["gesture", "仰躺抱爪睡", "bellynap"]] : []),
-        ["gesture", "甩手洗大脸", "groom2"],
-        ["gesture", "疯狂刨地", "dig"],
-        ["gesture", "开心扭身跳", "binky"],
-        ["gesture", "蹭下巴", "chin"],
-        ["gesture", "歪头", "tilt"],
-        ["gesture", "嗅探", "sniff"],
-        ["gesture", "侧耳听", "listen"],
-        ["gesture", "回头偷看", "peek"],
-        ["gesture", "背身", "back"],
-        ["gesture", "揣手蹲", "loaf"],
-        ["gesture", "趴卧", "sploot"],
-        ["gesture", "翻肚皮", "flop"],
-        ["gesture", "伸懒腰", "stretch"],
-      ];
-      if (s.mode !== "hidden") {
-        if (view.placed.includes("tunnel")) poses.push(["gesture", "钻木桶", "tunnel"]);
-        if ((view.placed || []).includes("ball"))
-          poses.push(["gesture", "拱柳枝球", "ball"]);
-        if (view.placed.some(id => ["bed","toastbed","knitbed","lacebed","earbed"].includes(id)))
-          poses.push(["gesture", "上小床", "bed"]);
-        if (view.placed.includes("bowl")) poses.push(["gesture", "去食盆", "bowl"]);
+      const shortcut = button("show-gestures","小兔动作 ↓");
+      page.querySelector(".sheet-head").append(shortcut);
+      const title = header("小兔动作");
+      title.id = "gestures";
+      page.append(title);
+      if (s.sleep_nest) {
+        page.append(el("small","兔子正在窝里睡觉，叫醒后就能点播动作。"),
+          row([["sleep-nest","醒来自由活动",s.sleep_nest]]));
       }
-      page.append(header("小兔动作"), row(poses));
+      for (const [label, actions] of gestureGroups(view)) {
+        const grid = row(actions.map(([id,text]) => ["gesture",text,id]), "ops gesture-grid");
+        grid.setAttribute("role","group");
+        grid.setAttribute("aria-label",label);
+        page.append(el("small",label,"gesture-label"),grid);
+      }
     }
     return;
   }
@@ -546,6 +534,10 @@ async function command(e) {
   const a = b.dataset.action,
     it = b.dataset.item;
   msg("");
+  if (a === "show-gestures") {
+    page.querySelector("#gestures")?.scrollIntoView({block:"start"});
+    return;
+  }
   if (a === "tab") {
     if (it === "camera") {
       await invoke("start_camera", { moment: null });
@@ -652,6 +644,7 @@ async function command(e) {
       await refresh();
       return;
     } else if (a === "gesture") {
+      if (view.settings.sleep_nest) throw Error("请先在小兔动作上方点「醒来自由活动」。");
       if (extraPose(it) && !view.albumMoments?.includes(it === "chin" ? "binky" : it)) {
         if (view.settings.mode === "hidden") throw Error("小兔现在处于隐身状态，先切回桌面或陪工模式吧");
         sendLegacyGesture(it);
@@ -665,7 +658,8 @@ async function command(e) {
     msg(err);
   } finally {
     busy = false;
-    if (live && (tab !== "album" || !albumLife)) paint();
+    if (a === "gesture") b.disabled = false;
+    else if (live && (tab !== "album" || !albumLife)) paint();
   }
 }
 

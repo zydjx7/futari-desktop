@@ -44,14 +44,39 @@ export function desktopSize(width, height, percent = 100) {
     Math.max(50, Math.min(200, percent)) / 100;
 }
 
-// Rest just inside the raised front rim of the linen bed.
-export function nestRestFraction(name) {
-  if (name === "earbed") return 0.805;
-  return name === "bed" ? 0.63 : 0.72;
+// Foot of the resting pose, measured in each illustration's local square.
+// Use the same point for voluntary naps, the sleep button and edge clamping.
+const nestAnchors = {
+  bed:      [.50, .63],
+  toastbed: [.46, .60],
+  knitbed:  [.50, .54],
+  lacebed:  [.50, .56],
+  earbed:   [.39, .805],
+};
+
+export const isNest = name => Object.hasOwn(nestAnchors, name);
+export const nestRestFraction = name => nestAnchors[name][1];
+export const nestRestX = name => nestAnchors[name][0];
+
+// Only the occupied shelter travels with a floating rabbit. Keep a small
+// exit margin so the breathing motion cannot toggle its window every frame.
+export function occupiedShelter(things, x, ground, sleeping, previous) {
+  const bed = things.find(o => isNest(o.name) && o.name === sleeping);
+  if (bed) return bed.name;
+  return things.find(o => {
+    const nest = isNest(o.name);
+    if (!nest && o.name !== "tent" && o.name !== "cage") return false;
+    const extra = previous === o.name ? .05 : 0;
+    const u = (x - o.x) / o.w, v = (ground - o.y) / o.h;
+    const center = o.name === "cage" ? .48 : .5;
+    return Math.abs(u - center) < (nest ? .44 : .39) + extra &&
+      v >= (nest ? .4 : .48) - extra && v <= (nest ? 1 : 1.18) + extra;
+  })?.name ?? null;
 }
 
 export function nestDestination(nest, width, height) {
-  return { key: "go", x: (nest.x + nest.w * (nest.name === "earbed" ? 0.39 : 0.5)) / width, y: (nest.y + nest.h * nestRestFraction(nest.name)) / height };
+  const [u,v] = nestAnchors[nest.name] ?? [.5,.72];
+  return { key: "go", x: (nest.x + nest.w * u) / width, y: (nest.y + nest.h * v) / height };
 }
 
 export function field(view, width, height, ratio) {
@@ -198,4 +223,30 @@ export function alphaRunsBox(pixels, cols, rowsN, cssW, cssH, dpr) {
     for (const [k, v] of next) prev.set(k, v);
   }
   return { w, h, rows };
+}
+
+// Each native panel has its own origin. Keep gaps transparent even when the
+// rabbit and a much larger furnishing share a floating panel.
+export function combineHits(parts) {
+  let x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity;
+  const rows = [];
+  for (const part of parts) {
+    if (!part) continue;
+    for (const [l,t,r,b] of part.rows) {
+      const run = [part.x+l,part.y+t,part.x+r,part.y+b];
+      x = Math.min(x,run[0]); y = Math.min(y,run[1]);
+      right = Math.max(right,run[2]); bottom = Math.max(bottom,run[3]);
+      rows.push(run);
+    }
+  }
+  if (!rows.length) return {x:0,y:0,w:1,h:1,rows};
+  for (const row of rows) {
+    row[0]-=x; row[1]-=y; row[2]-=x; row[3]-=y;
+  }
+  return {x,y,w:right-x,h:bottom-y,rows};
+}
+
+export function hitContains(hit, px, py) {
+  const x = px-hit.x, y = py-hit.y;
+  return hit.rows.some(([l,t,r,b]) => x>=l && x<r && y>=t && y<b);
 }

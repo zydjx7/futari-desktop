@@ -55,6 +55,8 @@ pub enum NativeEvent {
     Click(i32, i32),
     Ground(i32, i32),
     Hover(i32, i32),
+    #[cfg(target_os = "macos")]
+    HoverEnd,
     Card(i32, i32),
     DragStart(i32, i32),
     Drag(i32, i32),

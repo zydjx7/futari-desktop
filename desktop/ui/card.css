@@ -287,3 +287,27 @@ button:disabled {
   z-index: 3;
   cursor: pointer;
 }
+
+.pet-room .sheet-head [data-action="show-gestures"] {
+  margin-left: auto;
+  color: #795232;
+  font: 600 13px var(--bookfont);
+  padding: 5px 9px;
+  background: #fff6e8;
+  border: 1px solid #c4a68c;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.pet-room .gesture-label {
+  display: block;
+  margin-top: 9px;
+  color: #805a3e;
+}
+.pet-room .ops.gesture-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(77px, 1fr));
+  margin: 4px 0 10px;
+}
+.pet-room .gesture-grid button { padding: 5px 3px; }
+.pet-room .gesture-grid button:hover { background: #f6e5ca; }
+.pet-room .gesture-grid button:active { background: #ead2ab; }

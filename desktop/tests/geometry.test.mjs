@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alphaRuns, alphaRunsBox, desktopSize, nestDestination, field, location, rabbitPortrait } from "../ui/geometry.js";
+import { combineHits, hitContains, occupiedShelter, alphaRuns, alphaRunsBox, desktopSize, nestDestination, field, location, rabbitPortrait } from "../ui/geometry.js";
 test("portrait fits visible fur and leaves room ahead of the nose", () => {
   const pixels = new Uint8ClampedArray(20 * 20 * 4);
   assert.equal(rabbitPortrait(pixels, 20, 20, 0, 0, 100, 1), null);
@@ -75,9 +75,13 @@ test("desktop scale and nest contact use CSS pixels at every size", () => {
     const dest = nestDestination(bed, 1000, 600);
     assert.equal(dest.x, .4);
     assert.ok(Math.abs(dest.y * 600 - (300 - size * .37)) < 1e-9);
-    for (const name of ["knitbed", "toastbed", "lacebed"]) {
+    for (const [name, u, v] of [
+      ["knitbed",.5,.54], ["toastbed",.46,.60], ["lacebed",.5,.56], ["earbed",.39,.805],
+    ]) {
       const other = nestDestination({...bed, name}, 1000, 600);
-      assert.ok(Math.abs(other.y * 600 - (300 - size * .28)) < 1e-9);
+      assert.ok(Math.abs(other.x * 1000 - (bed.x + size * u)) < 1e-9);
+      assert.ok(Math.abs(other.y * 600 - (bed.y + size * v)) < 1e-9);
+      assert.equal(occupiedShelter([{...bed,name}],other.x*1000,other.y*600),name);
     }
   }
 });
@@ -97,4 +101,31 @@ test("overlay only stays above the Dock when that patrol is selected", () => {
     assert.ok(Math.abs(location(dock,.5,.2).ground - 1480/dpi) < 1e-9);
     assert.ok(Math.abs(location(dock,.5,.8).ground - 1480/dpi) < 1e-9);
   }
+});
+
+test("only the occupied shelter follows the rabbit above other apps", () => {
+  for (const name of ["bed","toastbed","knitbed","lacebed","earbed","tent","cage"]) {
+    const shelter = {name,x:100,y:100,w:200,h:160};
+    const things = [{...shelter,name:"ball"},shelter];
+    const dest = nestDestination(shelter,1,1);
+    assert.equal(occupiedShelter(things,dest.x,dest.y),name);
+    assert.equal(occupiedShelter(things,400,200,null,name),null);
+    assert.equal(occupiedShelter(things,200,101),null);
+    assert.equal(occupiedShelter([],200,201,name,name),null);
+  }
+});
+
+test("floating shelter and rabbit share a pixel mask without capturing gaps", () => {
+  const cage = { x: -18, y: 56, rows: [[3,2,8,16],[44,2,49,16]] };
+  const rabbit = { x: -2, y: 53, rows: [[0,0,12,12]] };
+  const hit = combineHits([rabbit,cage]);
+  assert.deepEqual([hit.x,hit.y,hit.w,hit.h],[-15,53,46,19]);
+  assert.equal(hitContains(hit,-15,58),true);
+  assert.equal(hitContains(hit,26,71),true);
+  assert.equal(hitContains(hit,0,54),true);
+  assert.equal(hitContains(hit,10,54),false);
+  assert.equal(hitContains(hit,25,70),false);
+  assert.equal(hitContains(hit,31,71),false);
+  assert.deepEqual(cage.rows,[[3,2,8,16],[44,2,49,16]]);
+  assert.deepEqual(combineHits([]),{x:0,y:0,w:1,h:1,rows:[]});
 });
