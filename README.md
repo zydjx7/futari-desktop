@@ -2,6 +2,8 @@
 
 焦糖兔是一个可以离线饲养的 Windows 和 macOS 桌宠。轻点兔子可以摸摸它的头，双击它就能翻开手账，喂它吃草、给它摆窝，或挑一张陪工时用的场景壁纸。[FUTARI 网页版源码](https://github.com/zydjx7/futari-web)
 
+[中文更新日志](CHANGELOG.md) · [发布记录](https://github.com/zydjx7/futari-desktop/releases) · [提交历史](https://github.com/zydjx7/futari-desktop/commits/main/)
+
 ## 下载与启动
 
 | 系统 | 下载 | 启动方式 |
