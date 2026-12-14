@@ -6,14 +6,16 @@
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
-| Windows x64 | [Windows 0.2.18 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.18/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.2.18 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.18/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| Windows x64 | [Windows 0.2.19 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.19/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
+| macOS 12 及以上 | [macOS 0.2.19 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.19/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-桌宠 0.2.18 内置资源 2026.12.14.2。手账「小篮子 → 小兔动作」可以点播 28 个动作，还可以选择与已摆出的道具互动。衣橱允许的 32 种搭配（含裸兔）都支持拖动挤眼、摸头弯眼和洗脸。Mac 悬浮置顶时，小兔所在的窝或笼子仍显示在应用窗口上方。按住笼框或窝沿拖动，松手即可保存位置。
+桌宠 0.2.19 内置资源 2026.12.14.3。按住手账顶端的 FUTARI 字样或旁边的空白处即可移动窗口。Mac 上也可以直接拖动顶部两条短横线。点击名字仍可改名。
+
+手账「小篮子 → 小兔动作」可以点播 28 个动作，还可以选择与已摆出的道具互动。衣橱允许的 32 种搭配（含裸兔）都支持拖动挤眼、摸头弯眼和洗脸。Mac 悬浮置顶时，小兔所在的窝或笼子仍显示在应用窗口上方。按住笼框或窝沿拖动，松手即可保存位置。
 
 ## 第一次升级和后续更新
 
-从 0.2.17 或更早版本升级时，请先退出旧版，下载上面的完整包并安装一次。存档会保留，无需重新购买道具或输入密钥。
+手账拖动需要 0.2.19 的窗口权限。从 0.2.18 或更早版本升级时，请先退出旧版，下载上面的完整包并安装一次。存档会保留，无需重新购买道具或输入密钥。
 
 从 0.2.18 起，本机自养和云端兔窝都从 GitHub 获取已签名的资源更新。双击小兔，打开「手账 → 设置 → 兔窝存档」，点「检查并更新」。如果已下载，点「一键更新并刷新兔窝」。更新完成后可在同一处看到「已验签资源」及版本号。无需登录 GitHub 或手动下载资源文件。云端兔窝仍使用原来的账号同步存档。
 
