@@ -7,7 +7,7 @@ mode="$1"
 base="$(node -p "require('./package.json').version")"
 [[ "$mode" == prepared || "$mode" == published ]]
 tmp="$(mktemp -d)"
-version=2026.12.14.3
+version=2026.12.14.4
 profile="$HOME/Library/Application Support/app.futari.desktop/acceptance"
 cache="$profile/ui-cache/0.2.18"
 state="$cache/state.json"

@@ -9,7 +9,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 assert.equal(process.platform, "win32");
 assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
-const version = "2026.12.14.3";
+const version = "2026.12.14.4";
 const cache = join(process.env.LOCALAPPDATA, "app.futari.desktop/acceptance/ui-cache/0.2.18");
 const state = join(cache, "state.json");
 const fixture = join(cache, "releases/qa-settings");

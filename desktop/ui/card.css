@@ -33,6 +33,18 @@ main {
   grid-template-columns: 1fr auto;
   align-items: center;
 }
+/* Extend the hit area to the paper edge without shifting the controls.
+   Tauri deep regions stop at buttons and inputs. */
+.mast[data-tauri-drag-region="deep"] {
+  margin: -15px -15px 0;
+  padding: 15px 15px 0;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mast[data-tauri-drag-region="deep"]:active { cursor: grabbing; }
+.mast input { -webkit-user-select: text; user-select: text; cursor: text; }
+.mast button { cursor: pointer; }
 .mast > span {
   grid-column: 1;
   font:

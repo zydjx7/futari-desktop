@@ -13,7 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 // A signing generation gets a fresh cache. Never load a previously unpacked
 // bundle from another generation, even if it claims a higher version.
 const UI_GENERATION: &str = "0.2.18";
-const EMBEDDED_UI: &str = "2026.12.14.2";
+const EMBEDDED_UI: &str = "2026.12.14.3";
 static CHECK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 pub const LIMIT: usize = 16 << 20;
 pub const ORIGIN: &str = if cfg!(windows) {
