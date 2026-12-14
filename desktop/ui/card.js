@@ -408,10 +408,13 @@ function paint() {
           : "已连接她的云端兔窝，与网页版共享。",
       ),
     );
-  const builtin = updateState.embedded ? "内置 " + updateState.embedded : "内置";
-  page.append(el("small", "桌宠 " + updateState.app + " · 资源 " + (updateState.active || builtin)));
+  const resource = updateState.active
+    ? "已验签资源 " + updateState.active
+    : "内置资源 " + (updateState.embedded || "");
+  page.append(el("small", "桌宠 " + updateState.app + " · " + resource));
   page.append(row([["check-update", updateState.pending ? "一键更新并刷新兔窝" : "检查并更新"]]));
-  page.append(el("small", updateState.pending ? "已下载资源 " + updateState.pending : "从 GitHub 下载并自动验签，无需登录 GitHub 或输入密钥。"));
+  page.append(el("small", updateState.pending ? "资源 " + updateState.pending + " 已下载，点上方按钮即可生效。"
+    : "资源更新来自 GitHub，点一次即可下载并刷新。无需登录 GitHub 或输入密钥。"));
   if (cloudForm) {
     const form = el("form");
     const pass = el("input");
