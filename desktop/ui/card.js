@@ -12,6 +12,9 @@ const { invoke } = window.__TAURI__.core,
   { listen } = window.__TAURI__.event;
 
 const isMac = /Mac/.test(navigator.platform);
+// The Mac grip is drawn by AppKit and survives UI replacement.
+const dragHeader = document.querySelector(".mast[data-tauri-drag-region]");
+if (!isMac) dragHeader?.classList.add("show-grip");
 const systemMenu = isMac ? "菜单栏的兔子菜单" : "托盘";
 
 configureAlbum({
@@ -415,6 +418,8 @@ function paint() {
   page.append(row([["check-update", updateState.pending ? "一键更新并刷新兔窝" : "检查并更新"]]));
   page.append(el("small", updateState.pending ? "资源 " + updateState.pending + " 已下载，点上方按钮即可生效。"
     : "资源更新来自 GitHub，点一次即可下载并刷新。无需登录 GitHub 或输入密钥。"));
+  if (!dragHeader && updateState.app === "0.2.18")
+    page.append(el("small", "要拖动手账窗口，请从 GitHub 安装 0.2.19 或更新的完整包。"));
   if (cloudForm) {
     const form = el("form");
     const pass = el("input");
