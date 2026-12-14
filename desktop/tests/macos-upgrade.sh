@@ -4,46 +4,27 @@
 set -euo pipefail
 [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == macOS ]]
 mode="$1"
-base="${2:-0.2.13}"
+base="$(node -p "require('./package.json').version")"
 [[ "$mode" == prepared || "$mode" == published ]]
 tmp="$(mktemp -d)"
-repo=https://github.com/zydjx7/futari-desktop/releases/download
-version=2026.12.14.1
+version=2026.12.14.3
 profile="$HOME/Library/Application Support/app.futari.desktop/acceptance"
-cache="$profile/ui-cache/0.2.8"
+cache="$profile/ui-cache/0.2.18"
 state="$cache/state.json"
 fixture="$cache/releases/qa-settings"
 current="$cache/releases/$version"
 [[ ! -e "$state" && ! -e "$fixture" && ! -e "$current" ]]
 mkdir -p "$fixture"
-fetch() {
-  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$repo/$1" -o "$tmp/$2"
-  echo "$3  $tmp/$2" | shasum -a 256 -c -
-}
-case "$base" in
-  0.2.13)
-    base_hash=e4fc38440b58f9ebc399976a7931a0afb554fda632134181b99c3407257ac1d1
-    previous=2026.12.09.1
-    previous_hash=3a19841679366f581ee6d093b822687831efb642faf8951a34236a89e63b4852
-    ;;
-  0.2.15)
-    base_hash=86b85b39364c78858960163e8a0473c30bc81c35d7fe8c4568a9cf158ac8a6c7
-    previous=2026.12.13.5
-    previous_hash=e7f96299092d74eb050b2a8c681648f4a615d2984e9cf02d3e2843fb1c46c486
-    ;;
-  *) exit 2 ;;
-esac
-fetch "v$base/FUTARI-Desktop-macOS.zip" base.zip "$base_hash"
-ditto -x -k "$tmp/base.zip" "$tmp/base"
+ditto -x -k desktop/dist/FUTARI-Desktop-macOS.zip "$tmp/base"
 app="$tmp/base/FUTARI Desktop.app"
 codesign --verify --strict "$app"
 file "$app/Contents/MacOS/futari-desktop"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$base" ]]
 
 # The fixture opens Settings and drives the same controls as a user. A prepared
-# run tests the new renderer in the old shell before exercising its real apply
+# run tests the new renderer in the packaged shell before exercising its real apply
 # and reload with an already unpacked candidate. A published run starts with
-# the previous UI and lets the old shell fetch and verify the new release.
+# the packaged UI and lets the packaged shell fetch and verify the new release.
 if [[ "$mode" == prepared ]]; then
   mkdir "$current"
   cp -R desktop/build/ui/. "$current/"
@@ -54,8 +35,8 @@ if [[ "$mode" == prepared ]]; then
   echo 'puppet.nextRise = 0; await checkMovement(puppet);' >> "$fixture/stage.js"
   pending="\"$version\""
 else
-  fetch "ui-$previous/ui-$previous.zip" previous.zip "$previous_hash"
-  ditto -x -k "$tmp/previous.zip" "$fixture"
+  cp -R desktop/build/ui/. "$fixture/"
+  cp desktop/src-tauri/catalog.json "$fixture/"
   pending=null
 fi
 cat >> "$fixture/stage.js" <<'JS'
@@ -120,11 +101,3 @@ sleep 7
 check "\"$version\""
 echo "macOS $base kept the activated UI after restart"
 stop
-if [[ -f desktop/dist/FUTARI-Desktop-macOS.zip ]]; then
-  ditto -x -k desktop/dist/FUTARI-Desktop-macOS.zip "$tmp/new"
-  launch "$tmp/new/FUTARI Desktop.app"
-  sleep 7
-  check null
-  echo "Full install selected its matching embedded UI over old cached files"
-  stop
-fi

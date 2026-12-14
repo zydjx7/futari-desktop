@@ -58,7 +58,7 @@ jobs:
           kill "$pid"
           wait "$pid" || true
           shasum -a 256 desktop/dist/FUTARI-Desktop-macOS.zip
-      - name: Exercise the old Mac app with both coats, apply the prepared UI and restart
+      - name: Exercise both coats, apply the prepared UI and restart
         if: runner.environment == 'github-hosted'
         run: bash desktop/tests/macos-upgrade.sh prepared
       - uses: actions/upload-artifact@v4
@@ -68,10 +68,6 @@ jobs:
           if-no-files-found: error
   published:
     if: inputs.verify_published
-    strategy:
-      fail-fast: false
-      matrix:
-        base: ['0.2.13', '0.2.15']
     runs-on: macos-15
     timeout-minutes: 10
     steps:
@@ -82,7 +78,7 @@ jobs:
         with:
           node-version: 24
       - run: node desktop/scripts/prepare.mjs
-      - name: Check the published Mac app and update through the old Settings screen
+      - name: Check the published Mac app and update through Settings
         run: |
           tag="v$(node -p "require('./package.json').version")"
           mkdir -p desktop/dist
@@ -94,4 +90,4 @@ jobs:
           app="$tmp/FUTARI Desktop.app"
           codesign --verify --strict --verbose=2 "$app"
           lipo "$app/Contents/MacOS/futari-desktop" -verify_arch arm64 x86_64
-          bash desktop/tests/macos-upgrade.sh published "${{ matrix.base }}"
+          bash desktop/tests/macos-upgrade.sh published

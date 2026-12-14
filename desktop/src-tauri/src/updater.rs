@@ -10,10 +10,11 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 use tauri::{AppHandle, Emitter, Manager};
-// This shell splits movement from window layers. Earlier UI bundles implement
-// the four-state shortcut and include the outline atlases.
-const UI_GENERATION: &str = "0.2.8";
-const EMBEDDED_UI: &str = "2026.12.14.1";
+// A signing generation gets a fresh cache. Never load a previously unpacked
+// bundle from another generation, even if it claims a higher version.
+const UI_GENERATION: &str = "0.2.18";
+const EMBEDDED_UI: &str = "2026.12.14.2";
+static CHECK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 pub const LIMIT: usize = 16 << 20;
 pub const ORIGIN: &str = if cfg!(windows) {
     "http://futari-ui.localhost"
@@ -165,6 +166,12 @@ pub fn active_file(name: &str) -> Option<PathBuf> {
     }
     Some(file)
 }
+// Sign both the digest and the version constraints so a valid archive cannot
+// be relabelled as a newer release or retargeted to an incompatible client.
+fn signed_message(r: &Release) -> String {
+    format!("FUTARI Desktop UI v2\n{}\n{}\n{}\n{}\n",
+            r.version, r.min_app_version, r.size, r.sha256)
+}
 fn verify(r: &Release, bytes: &[u8]) -> Result<()> {
     verify_with(r, bytes, include_bytes!("../update-public-key.bin"))
 }
@@ -183,7 +190,7 @@ fn verify_with(r: &Release, bytes: &[u8], public: &[u8; 32]) -> Result<()> {
     }
     let key = VerifyingKey::from_bytes(public).map_err(err)?;
     key.verify_strict(
-        bytes,
+        signed_message(r).as_bytes(),
         &Signature::from_slice(&STANDARD.decode(&r.signature).map_err(err)?).map_err(err)?,
     )
     .map_err(err)
@@ -278,20 +285,17 @@ pub async fn check_on_start(app: AppHandle) -> Result<()> {
 }
 async fn check(app: AppHandle, manual: bool) -> Result<()> {
     let a = app.state::<App>();
-    let _account = a.account.lock().await;
-    let cloud = {
+    // Both modes fetch the same signed public assets. No account credentials
+    // are attached to release requests or held while a download is running.
+    let _check = CHECK.lock().await;
+    {
         let c = a.core();
         if c.locked || (!manual && !c.store.settings().cloud) {
             return Ok(());
         }
-        c.store.settings().cloud
-    };
-    let github = if cloud { None } else { Some(crate::github_updates::Github::new()?) };
-    let release = match &github {
-        Some(client) => client.latest().await?,
-        None => a.cloud.manifest().await?.ui,
-    };
-    let Some(r) = release else {
+    }
+    let github = crate::github_updates::Github::new()?;
+    let Some(r) = github.latest().await? else {
         return Ok(());
     };
     if semver::Version::parse(&r.min_app_version).map_err(err)?
@@ -319,10 +323,7 @@ async fn check(app: AppHandle, manual: bool) -> Result<()> {
     if a.core().locked {
         return Ok(());
     }
-    let bytes = match github {
-        Some(client) => client.bundle(&r.version).await?,
-        None => a.cloud.bundle(&r.version).await?,
-    };
+    let bytes = github.bundle(&r.version).await?;
     verify(&r, &bytes)?;
     let _g = LOCK.lock().unwrap();
     let mut s = state();
@@ -416,7 +417,7 @@ mod tests {
             }
             println!("verified {} bytes, SHA-256 {}", bytes.len(), release.sha256);
         };
-        let dir = PathBuf::from(std::env::var_os("FUTARI_VERIFY_R2_DIR").unwrap());
+        let dir = PathBuf::from(std::env::var_os("FUTARI_VERIFY_UI_DIR").unwrap());
         let manifest: Manifest = serde_json::from_slice(&fs::read(dir.join("manifest.json")).unwrap()).unwrap();
         verify_archive(manifest.ui.unwrap(), fs::read(dir.join(format!("ui-{expected}.zip"))).unwrap());
         tauri::async_runtime::block_on(async {
@@ -430,12 +431,12 @@ mod tests {
     fn manual_install_ignores_stale_art_and_preserves_newer_updates() {
         let mut s = State {
             active: Some("2026.12.09.1".into()),
-            pending: Some("2026.12.14.2".into()),
+            pending: Some("2099.01.01.1".into()),
             failed: vec!["old-test".into()],
         };
         assert!(prefer_embedded(&mut s));
         assert_eq!(s.active, None);
-        assert_eq!(s.pending.as_deref(), Some("2026.12.14.2"));
+        assert_eq!(s.pending.as_deref(), Some("2099.01.01.1"));
         assert_eq!(s.failed, vec!["old-test"]);
         assert!(!prefer_embedded(&mut s));
         assert!(superseded("2026.12.13.2", "2026.12.13.10"));
@@ -445,7 +446,7 @@ mod tests {
         s.pending = Some(EMBEDDED_UI.into());
         assert!(prefer_embedded(&mut s));
         assert!(s.pending.is_none());
-        assert_eq!(s.active.as_deref(), Some("2026.12.14.2"));
+        assert_eq!(s.active.as_deref(), Some("2099.01.01.1"));
     }
 
     #[test]
@@ -457,9 +458,17 @@ mod tests {
             min_app_version: "0.2.0".into(),
             size: 6,
             sha256: format!("{:x}", Sha256::digest(data)),
-            signature: STANDARD.encode(k.sign(data).to_bytes()),
+            signature: String::new(),
         };
+        r.signature = STANDARD.encode(k.sign(signed_message(&r).as_bytes()).to_bytes());
         assert!(verify_with(&r, data, k.verifying_key().as_bytes()).is_ok());
+        let mut other = r.clone();
+        other.version = "test-2".into();
+        assert!(verify_with(&other, data, k.verifying_key().as_bytes()).is_err());
+        other = r.clone();
+        other.min_app_version = "0.2.1".into();
+        assert!(verify_with(&other, data, k.verifying_key().as_bytes()).is_err());
+        assert!(verify_with(&r, data, SigningKey::from_bytes(&[27; 32]).verifying_key().as_bytes()).is_err());
         r.sha256 = format!("{:x}", Sha256::digest(b"tamper"));
         assert!(verify_with(&r, b"tamper", k.verifying_key().as_bytes()).is_err());
     }

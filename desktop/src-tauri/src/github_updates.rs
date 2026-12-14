@@ -1,4 +1,4 @@
-// Public, credential-free distribution for manually requested local-mode updates.
+// Public, credential-free distribution for both local and cloud saves.
 use crate::{
     updater::{Manifest, Release, LIMIT},
     Result,
@@ -56,7 +56,7 @@ impl Github {
 
     async fn manifest(&self, version: &str) -> Result<Option<Release>> {
         let raw = self
-            .read(format!("{DOWNLOAD}/ui-{version}/manifest.json"), 65536)
+            .read(format!("{DOWNLOAD}/resources-v2-{version}/manifest.json"), 65536)
             .await?;
         let manifest: Manifest = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
         match manifest.ui {
@@ -65,7 +65,7 @@ impl Github {
         }
     }
 
-    pub async fn latest(&self) -> Result<Option<Release>> {
+    async fn feed_version(&self) -> Result<Option<String>> {
         // Prefer the public Atom feed; unauthenticated API quotas are shared per IP.
         let feed = self
             .read(
@@ -79,7 +79,7 @@ impl Github {
             match reader.read_event().map_err(|e| e.to_string())? {
                 Event::Start(tag) if tag.name().as_ref() == "id" => {
                     let id = reader.read_text(tag.name()).map_err(|e| e.to_string())?;
-                    if let Some((_, version)) = id.rsplit_once("/ui-") {
+                    if let Some((_, version)) = id.rsplit_once("/resources-v2-") {
                         let parts: Vec<_> = version.split('.').collect();
                         if parts.len() == 4
                             && parts
@@ -87,13 +87,22 @@ impl Github {
                                 .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
                             && crate::updater::version(version)
                         {
-                            return self.manifest(version).await;
+                            return Ok(Some(version.to_owned()));
                         }
                     }
                 }
                 Event::Eof => break,
                 _ => {}
             }
+        }
+        Ok(None)
+    }
+
+    pub async fn latest(&self) -> Result<Option<Release>> {
+        // Some networks filter the Atom feed. The API is an alternate index,
+        // never a fallback for verification or a missing release manifest.
+        if let Ok(Some(version)) = self.feed_version().await {
+            return self.manifest(&version).await;
         }
         for page in 1.. {
             let data = self
@@ -103,7 +112,7 @@ impl Github {
                 serde_json::from_slice(&data).map_err(|e| e.to_string())?;
             let last = releases.len() < 30;
             for release in releases {
-                let Some(version) = release.tag_name.strip_prefix("ui-") else {
+                let Some(version) = release.tag_name.strip_prefix("resources-v2-") else {
                     continue;
                 };
                 if release.draft || release.prerelease || !crate::updater::version(version) {
@@ -126,7 +135,7 @@ impl Github {
     }
 
     pub async fn bundle(&self, version: &str) -> Result<Vec<u8>> {
-        self.read(format!("{DOWNLOAD}/ui-{version}/ui-{version}.zip"), LIMIT)
+        self.read(format!("{DOWNLOAD}/resources-v2-{version}/ui-{version}.zip"), LIMIT)
             .await
     }
 }

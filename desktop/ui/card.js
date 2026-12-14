@@ -411,7 +411,7 @@ function paint() {
   const builtin = updateState.embedded ? "内置 " + updateState.embedded : "内置";
   page.append(el("small", "桌宠 " + updateState.app + " · 资源 " + (updateState.active || builtin)));
   page.append(row([["check-update", updateState.pending ? "一键更新并刷新兔窝" : "检查并更新"]]));
-  page.append(el("small", updateState.pending ? "已下载资源 " + updateState.pending : "有新内容时会自动下载并刷新兔窝。"));
+  page.append(el("small", updateState.pending ? "已下载资源 " + updateState.pending : "从 GitHub 下载并自动验签，无需登录 GitHub 或输入密钥。"));
   if (cloudForm) {
     const form = el("form");
     const pass = el("input");
