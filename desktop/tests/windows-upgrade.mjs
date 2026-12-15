@@ -9,7 +9,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 assert.equal(process.platform, "win32");
 assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
-const version = "2026.12.14.4";
+const version = "2026.12.15.1";
 const cache = join(process.env.LOCALAPPDATA, "app.futari.desktop/acceptance/ui-cache/0.2.18");
 const state = join(cache, "state.json");
 const fixture = join(cache, "releases/qa-settings");
@@ -48,7 +48,8 @@ for (const phase of ["one click", "restart"]) {
     await wait(7000);
     assert.equal(app.exitCode,null);
     assert.deepEqual(status(),{active:version,pending:null,failed:[]});
-    for (const name of ["stage.js","card.js","gestures.js","motion-player.js","art/motion-front.webp"]) {
+    for (const name of ["stage.js","card.js","gestures.js","motion-player.js","art/motion-front.webp",
+      "art/winter.webp","vendor/art/winter-layout.client.js","winter-bind.js","winter.js"]) {
       // Windows Git may check out source text with CRLF.
       const bytes = path => name.endsWith(".js") ? readFileSync(path,"utf8").replaceAll("\r\n","\n") : readFileSync(path);
       assert.deepEqual(bytes(join(current,name)),bytes(join("desktop/build/ui",name)),name);

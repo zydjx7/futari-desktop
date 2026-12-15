@@ -7,7 +7,7 @@ mode="$1"
 base="$(node -p "require('./package.json').version")"
 [[ "$mode" == prepared || "$mode" == published ]]
 tmp="$(mktemp -d)"
-version=2026.12.14.4
+version=2026.12.15.1
 profile="$HOME/Library/Application Support/app.futari.desktop/acceptance"
 cache="$profile/ui-cache/0.2.18"
 state="$cache/state.json"
@@ -91,7 +91,8 @@ done
 check "\"$version\""
 sleep 7
 check "\"$version\""
-for item in art/motion-front.webp art/motion-side.webp art/motion-front.js art/motion-side.js motion-player.js motion-wardrobe.js gestures.js geometry.js stage.js; do
+for item in art/motion-front.webp art/motion-side.webp art/motion-front.js art/motion-side.js motion-player.js motion-wardrobe.js gestures.js geometry.js stage.js \
+    art/winter.webp vendor/art/winter-layout.client.js winter-bind.js winter.js; do
   cmp "$current/$item" "desktop/build/ui/$item"
 done
 echo "macOS $base applied $mode UI $version through Settings"

@@ -1,6 +1,7 @@
 // Run with the prepared desktop assets in WebKit or Chromium.
 async function checkWardrobe(rabbit) {
-  const outfits = [];
+  const winter = ["santahat","snowscarf","hollybell","emperorcrown","reindeerhood","policevest"];
+  const outfits = winter.map(item => [item]);
   for (const face of [[],["glasses"]]) {
     outfits.push([...face,"bunnyhoodie"]);
     for (const head of ["","kiwitag","headapple","clover","beehat"])
@@ -46,5 +47,5 @@ async function checkWardrobe(rabbit) {
   rabbit.dress([]);
   rabbit.nextRise = previous;
   if (hashes.size !== outfits.length) throw Error("Lost accessory in drag pose: " + hashes.size);
-  return outfits.length + " distinct outfits, " + count + " motion frames";
+  return outfits.length + " distinct outfits including all six winter items, " + count + " motion frames";
 }
