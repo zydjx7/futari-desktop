@@ -18,6 +18,7 @@ for (const [source, target] of [
   ["movement", "movement"],
   ["art/layout", "layout"],
   ["art/action-layout", "action-layout"],
+  ["art/winter-layout", "art/winter-layout.client"],
   ["art/accessories-layout", "art/accessories-layout.client"],
   ["stationery", "stationery"],
   ["props", "props"],

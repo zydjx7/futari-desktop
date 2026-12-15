@@ -4,10 +4,13 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = (items) => items[Math.floor(Math.random() * items.length)];
 const lerp = (a, b, t) => a + (b - a) * t;
 const same = (a, b) => a.view === b.view && (a.view !== "side" || a.dir === b.dir);
-const sleep = new Set(["loaf", "sploot", "flop"]);
+// Each painted nap dissolves to and from the puppet rest it resembles, which carries the waking.
+export const naps = { bellynap: "flop", roundnap: "sploot" };
+const sleep = new Set(["loaf", "sploot", "flop", ...Object.keys(naps)]);
 const stretchChance = { loaf: .30, sploot: .65, flop: .80 };
-const flank = new Set(["sniff", "sploot", "stretch", "flop", "nudge", "dig", "groom2", "binky", "chin"]);
+const flank = new Set(["sniff", "sploot", "stretch", "flop", "nudge", "dig", "groom2", "binky", "chin", ...Object.keys(naps)]);
 const durations = {
+  drag_hold: 1.8,
   peek: 2.46,
   pet: 2.25,
   eat: 2.8,
@@ -16,8 +19,6 @@ const durations = {
   listen: 2.10,
   sniff: 2.3,
   stand: 3.50,
-  bellynap: 55,
-  roundnap: 55,
   groom: groomDuration,
   groom2: washDuration,
   dig: digDuration,
@@ -26,7 +27,6 @@ const durations = {
   binky: 1.25,
   chin: 1.55,
   read: 4.6,
-  drag_hold: 1.8,
   alert: 1.65,
   startle: 1.25,
   tilt: 2.4
@@ -105,6 +105,9 @@ export class RabbitLife {
     this.arrival = afterArrival;
     this.wait = afterArrival ? rand(0.3, 0.65) : rand(2.1, 4.8);
   }
+  get asleep() {
+    return sleep.has(this.state.kind) && this.state.release == null;
+  }
   get petStreak() {
     return this.petTimes.filter(at => this.clock - at <= 12).length;
   }
@@ -132,6 +135,8 @@ export class RabbitLife {
         s.release = s.age;
         if (s.kind === "stand") s.releaseTime = Math.max(.12,standDrop*standLevel(s.age));
         if (["groom","groom2","dig"].includes(s.kind)) s.releaseTime = .32;
+        // Let the puppet finish lying down before the painting fades back into it.
+        if (naps[s.kind]) s.releaseTime = Math.max(.6, .9 - s.age);
       }
     }
   }
@@ -139,9 +144,8 @@ export class RabbitLife {
     this.issue({ key: "go", x, y, gait, after, arrival: !after });
   }
   begin(task) {
-    this.pending = null;
-    // A request may wait for a turn. Keep its height with this task only.
     this.requestedRise = task.key === "stand" ? task.rise : undefined;
+    this.pending = null;
     this.autoRest = task.autoRest;
     this.follow = task.follow;
     if (task.x != null) {
@@ -154,8 +158,10 @@ export class RabbitLife {
       this.aim({ view: depth ? (dy < 0 ? "back" : "front") : "side", dir: Math.sign(dx) || -1 }, "travel");
     } else {
       const key = task.key === "rest" ? "loaf" : task.key;
-      const view = ["peek", "back", "tunnel"].includes(key) ? "back" : flank.has(key) ? "side" : "front";
-      this.aim({ view, dir: task.dir || this.face.dir }, key);
+      const view = this.motionView?.(key, task, this.face) ??
+        (["peek", "back", "tunnel"].includes(key) ? "back" : flank.has(key) ? "side" : "front");
+      // Both painted naps lie facing right.
+      this.aim({ view, dir: naps[key] ? 1 : task.dir || this.face.dir }, key);
     }
   }
   aim(face, next) {
@@ -164,10 +170,17 @@ export class RabbitLife {
   }
   finishTurn(next) {
     if (next === "travel" && this.trip) this.nextStep();
-    else if (sleep.has(next)) {
-      if (this.autoRest && ((next === "flop" && (this.calm < .72 || this.clock < this.waryUntil))
-        || (next === "sploot" && this.calm < .45))) return this.begin({ key: "loaf" });
-      const duration = next === "loaf" ? rand(20, 40) : next === "sploot" ? rand(35, 75)
+    else if (next === "idle_front" || next === "idle_paws") {
+      // These are ordinary idle states, so a click or drag can interrupt
+      // them immediately. Leave time for two complete breathing cycles.
+      this.stay();
+      this.state.paws = next === "idle_paws";
+      this.wait = 5.8;
+    } else if (sleep.has(next)) {
+      const base = naps[next] ?? next;
+      if (this.autoRest && ((base === "flop" && (this.calm < .72 || this.clock < this.waryUntil))
+        || (base === "sploot" && this.calm < .45))) return this.begin({ key: "loaf" });
+      const duration = naps[next] ? rand(50, 90) : next === "loaf" ? rand(20, 40) : next === "sploot" ? rand(35, 75)
         : this.habitat?.(false)?.desktop ? rand(90, 180) : rand(60, 150);
       this.state = { kind: next, age: 0, duration };
       this.restBias = null;
@@ -181,7 +194,10 @@ export class RabbitLife {
         this.restBias = next === "groom2" ? "groom" : next;
       this.state = { kind: next, age: 0, duration: next === "sniff" && this.follow === "eat" ? .8 : durations[next] };
       if (next === "stand") this.state.rise = this.requestedRise;
-      if (next === "dig") this.state.digAngle = pick([-7.5, 0, 7.5]);
+      if (next === "dig") {
+        this.state.digAngle = pick([-7.5, 0, 7.5]);
+        if (this.face.view === "front") this.state.duration = 2.63;
+      }
     }
     else this.stay();
   }
@@ -231,6 +247,9 @@ export class RabbitLife {
       this.activeLeft = Math.floor(rand(2, 5));
       const rests = ["loaf"];
       if (env.night || env.bed || env.quietSpot || this.restBias === "groom") rests.push("loaf", "loaf");
+      // Deep naps only happen curled in her own nest.
+      if (env.bed && env.naps && this.calm >= .6) rests.push("roundnap");
+      if (env.bed && env.naps && this.calm >= .78 && this.clock >= this.waryUntil) rests.push("bellynap");
       if (this.calm >= .45) {
         rests.push("sploot");
         if (env.mat || (env.satiety ?? 70) >= 70 || ["nudge", "tunnel", "eat"].includes(this.restBias))
@@ -266,7 +285,7 @@ export class RabbitLife {
       this.sampleAt = this.clock + 1;
     }
     this.calm = lerp(this.calmTarget, this.calm, Math.exp(-dt / 90));
-    const period = { loaf: 3.8, sploot: 4.4, flop: 5 }[this.state.kind] ?? 2.9;
+    const period = { loaf: 3.8, sploot: 4.4, flop: 5, roundnap: 4.6, bellynap: 5.2 }[this.state.kind] ?? 2.9;
     this.breathPeriod = lerp(period, this.breathPeriod, Math.exp(-dt / 2));
     this.breathPhase += dt * 2 * Math.PI / this.breathPeriod;
     if (this.clock - this.blinkAt > 0.23) this.blinkAt = this.clock + rand(2.8, 5.2);
@@ -275,6 +294,12 @@ export class RabbitLife {
   }
   wakeFromRest(stretch) {
     const s = this.state;
+    if (naps[s.kind]) {
+      // Fade the painting back into its puppet rest; advance() then dozes there before rising.
+      s.release = s.age;
+      s.releaseTime = 1.2;
+      return;
+    }
     const melt = stretch == null && s.kind === "loaf" && this.calm >= .62 && Math.random() < .35;
     stretch ??= !melt && Math.random() < stretchChance[s.kind];
     if (!stretch && !melt) {
@@ -324,6 +349,12 @@ export class RabbitLife {
     // into the next load. Only the final bound uses its full settling time.
     const nextBeat = s.continues && this.trip && !this.pending ? 0.9 : 1;
     if (s.release != null ? s.age - s.release < (s.releaseTime ?? 0.23) : t < nextBeat) return;
+    if (naps[s.kind] && s.release != null) {
+      const kind = naps[s.kind], duration = rand(18, 36);
+      this.state = { kind, age: 0.2 * duration, duration, settled: true };
+      if (this.pending) this.state.release = this.state.age;
+      return;
+    }
     if (s.kind === "turn") this.face = s.to;
     if (s.waking) {
       if (s.melt) {
@@ -353,6 +384,7 @@ export class RabbitLife {
     else if (this.follow === "apple-heart") {this.earAt=this.appleHeartAt=this.clock;this.stay();}
     else if (this.follow) this.begin({key:this.follow});
     else if (s.kind === "nudge") this.begin({ key: "tilt" });
+    else if (s.kind === "dig" && this.face.view === "front") this.finishTurn("idle_paws");
     else this.stay();
   }
   pose() {
@@ -364,11 +396,16 @@ export class RabbitLife {
     const release = s.release == null ? 1 : 1 - ease(0, s.releaseTime || 0.23, s.age - s.release);
     const entryT = Math.min(1, s.age / 5.4);
     const enter = s.settled ? 1 : ease(0, 0.16, sleep.has(s.kind) ? entryT : t);
-    const weight = enter * (sleep.has(s.kind) ? 1 : 1 - ease(0.79, 1, t)) * release;
+    const nap = naps[s.kind];
+    const weight = enter * (sleep.has(s.kind) ? 1 : 1 - ease(0.79, 1, t)) * (nap ? 1 : release);
     const p = {
-      action: s.kind,
+      action: nap ?? s.kind,
+      // The puppet settles into its rest first, then the painted nap dissolves over it.
+      nap: nap && s.kind,
+      napAlpha: nap ? (s.settled ? 1 : ease(0.9, 2.1, s.age)) * release : 0,
       wakeProgress: s.naturalRise ? clamp((s.age-s.release)/s.releaseTime) : undefined,
-      phase: t,
+      // A nap's flop lies fully on its flank only once settled, as a long flop does.
+      phase: nap ? (enter < 1 ? 0.1 : 1) : t,
       weight,
       fromRest: s.fromRest,
       carry: s.fromRest ? (1 - enter) * release : 0,

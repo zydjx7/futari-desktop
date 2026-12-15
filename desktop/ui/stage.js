@@ -266,6 +266,11 @@ const life = new RabbitLife(clearPack(true), (x, y, dx, dy, n, foot) => {
   }
   scene.step(x, y, dx, dy, n, life.clock, foot);
 });
+life.motionView = (key, task) => {
+  if (!puppet.motionBooks) return;
+  if (key === "dig") return task.follow || task.profile ? "side" : "front";
+  if (["alert", "listen", "startle", "eat"].includes(key)) return "side";
+};
 
 function workMetrics(v, w, h) {
   const ratio = devicePixelRatio || 1;
@@ -1347,7 +1352,7 @@ function draw(t) {
     }
   }
 
-  const base = ground - side * p.height;
+  const base = p.motion ? ground : ground - side * p.height;
   const tip = puppet.landmark("nose", life.face, p);
   const mx = tip
     ? x + (tip.x * side) / 220
@@ -1386,14 +1391,14 @@ function draw(t) {
   if (puppet.blendScale !== (side < 135 ? 0.5 : 1.25))
     puppet.setCompact(side < 135);
 
-  if (napArt[p.action]) {
-    const im = napArt[p.action];
+  if (!p.motion && napArt[p.nap || p.action]) {
+    const im = napArt[p.nap || p.action];
     const cave = things.find(o => o.name === "earbed" && propAt(x, ground, o));
     const width = cave
       ? Math.min(side, cave.w * 0.46, cave.h * 0.48 * im.width / im.height)
       : side * 0.9;
     const height = width * im.height / im.width * (1 + 0.012 * p.breath);
-    const lift = cave && p.action === "roundnap" ? cave.h * 0.015 : 0;
+    const lift = cave && (p.nap || p.action) === "roundnap" ? cave.h * 0.015 : 0;
     actor.drawImage(im, localX - width / 2, localY - lift - height * 0.955, width, height);
     if (scene && wash?.night) {
       actor.save();
@@ -1710,6 +1715,8 @@ function playGesture(key) {
     dragActive = false;
   } else if (["stand", "standHalf", "standLift"].includes(key)) {
     life.issue({key:"stand", rise:key});
+  } else if (key === "digProfile") {
+    life.issue({ key: "dig", profile: true });
   } else if (key === "walk" || key === "leap") {
     const distance = key === "walk" ? .09 : .19;
     life.go(life.x + (life.x > .5 ? -distance : distance), life.y, null, key === "walk" ? "walk" : "hop");

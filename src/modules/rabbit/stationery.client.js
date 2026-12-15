@@ -1,3 +1,5 @@
+import winter from "./art/winter-layout.client.js";
+
 export const icons = {
   hay: 0,
   carrot: 1,
@@ -20,6 +22,12 @@ export function loadGoods() {
   return goodsSheet;
 }
 export const stories = {
+  santahat: "红帽尖垂在耳朵边，奶白色的绒球跟着一晃一晃。",
+  snowscarf: "一朵白雪花落在红围巾上，挨着暖乎乎的下巴。",
+  hollybell: "冬青叶下挂着一颗安静的小金铃。",
+  emperorcrown: "小兔端端正正地坐好，眼前垂着几串金珠。",
+  reindeerhood: "软软的鹿角从帽顶探出来，今天要给谁送礼物呢？",
+  policevest: "扣好小背心，带上织带身份牌。今天的巡逻从草架开始。",
   xmastree: "星星挂在最高的枝尖。天暗下来，松针间的小灯就一盏盏亮起来。",
   giftbox: "白纸包裹压着格纹大盒，旁边的绿金小球碰一下就晃。",
   rockinghorse: "奶油白的小木马摇了几下。它贴近木摇杆，偷偷蹭上自己的气味。",
@@ -30,7 +38,7 @@ export const stories = {
   headapple: "两只耳朵中间，稳稳顶着一颗带蒂的小红苹果。",
   kiwitag: "额头上贴着一枚黄红色的水果签，金色的小太阳对你笑。",
   glasses: "透过酒红镜框，小兔盯着书上的字，好像真的能读懂。",
-  clover: "一片嫩叶别在耳根，另一片顺着肩头的绒毛落下来。",
+  clover: "一枚四叶草斜插在耳根，细细的叶柄藏进绒毛里。",
   bunnyhoodie: "软乎乎的奶白羊羔绒，连帽顶上还立着一对假兔耳。扣好胸口小粉结，只露出圆滚滚的焦糖脸颊。",
   beehat: "焦糖棕和鹅黄一针针钩出来的毛线小帽。两只真耳朵从耳洞探出来，头顶的小毛球跟着一晃一晃。",
   earbed: "垂耳搭在桃粉色的小屋两侧，软软的灰垫刚好托住翻过来的小肚皮。",
@@ -55,7 +63,32 @@ export const stories = {
   ball: "柳条绕了一圈又一圈。轻轻推给它，圆球便从爪尖滚走。",
   bed: "亚麻边边刚好托住下巴。它有时把脸埋进去，只肯留个圆屁股给你。"
 };
+let winterSheet;
+function winterIcon(name, rect) {
+  if (!winterSheet) {
+    winterSheet = new Image();
+    winterSheet.crossOrigin = "anonymous";
+    winterSheet.src = new URL("../art/winter.webp", import.meta.url).href;
+  }
+  const c = document.createElement("canvas");
+  c.width = c.height = 270;
+  c.className = "book-icon";
+  c.style.background = "none";
+  c.setAttribute("aria-hidden", "true");
+  const draw = () => {
+    const g = c.getContext("2d");
+    const scale = 252 / Math.max(rect[2], rect[3]);
+    const w = rect[2] * scale, h = rect[3] * scale;
+    g.drawImage(winterSheet, ...rect, 135 - w/2, 135 - h/2, w, h);
+    if (name === "policevest") g.drawImage(winterSheet, ...winter.type, 135 + w*.01, 135 - h*.258, w*.43, w*.43*.32);
+  };
+  if (winterSheet.naturalWidth) draw();
+  else winterSheet.addEventListener("load", draw, { once: true });
+  return c;
+}
 export function icon(name) {
+  const rect = winter[name + (name === "policevest" ? 1 : 0)];
+  if (rect) return winterIcon(name, rect);
   const i = document.createElement("i");
   i.className = "book-icon";
   i.setAttribute("aria-hidden", "true");
@@ -149,7 +182,7 @@ export function paintWillow(c, sheet, ball) {
 }
 
 export const furnishingSize = {earbed:.36, toastbed:.22, knitbed:.22, mat:.16, bell:.10, applewood:.08, teaset:.12, lantern:.14, lacebed:.24, tent:.40, cage:.38, xmastree:.34, giftbox:.13, rockinghorse:.20, openbook:.20};
-export const isWearable = id => ["bunnyhoodie","beehat","scarf","collar","headapple","kiwitag","clover","glasses"].includes(id);
+export const isWearable = id => Object.hasOwn(winter, id + "0") || ["bunnyhoodie","beehat","scarf","collar","headapple","kiwitag","clover","glasses"].includes(id);
 export function furnitureTask(id, visit, random = Math.random) {
   if (["bed","lacebed","toastbed","knitbed","mat"].includes(id) && random() < .25)
     return {key:"dig", follow:visit % 2 ? "sploot" : "loaf"};

@@ -2,22 +2,36 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import front from "../ui/art/motion-front.js";
 import side from "../ui/art/motion-side.js";
-import { alignSeatedSide, meshPlayer } from "../ui/motion-mesh.js";
+import back from "../ui/art/motion-back.js";
+import rest from "../ui/art/motion-rest.js";
+import { meshPlayer } from "../ui/motion-mesh.js";
 
 test("bare and hood use the same clock, non-inverted triangles and planted feet", () => {
   let frames = 0;
-  for (const book of [front, side]) {
+  for (const book of [front, side, back, rest]) {
     const paint = meshPlayer(book);
     const winding = new WeakMap();
     for (const [name, clip] of Object.entries(book.moves)) {
-      for (const dressed of [false, true]) {
+      for (const skin of clip.beehat ? ["bare", "bunnyhoodie", "beehat"] : ["bare", "bunnyhoodie"]) {
+        const dressed = skin === "bunnyhoodie";
         const feet = new Map();
         for (let n = 0; n <= Math.ceil(clip.seconds * book.fps); n++) {
           const time = Math.min(clip.seconds, n / book.fps);
-          const { layers } = paint(name, dressed, time);
-          if (name === "groom2") alignSeatedSide(layers, dressed, time, clip.seconds);
-          const state = name + "/" + dressed + "/" + n;
-          assert.ok(layers.length > 2, state);
+          const { layers, hooks } = paint(name, dressed, time, undefined, skin === "beehat");
+          const state = name + "/" + skin + "/" + n;
+          // A sleeping plate may have a single closed eye in profile.
+          const plate = ["leap", "rest_pose"].includes(layers[0]?.slot);
+          if (plate) {
+            assert.ok(layers[0].xy.length > 100, state);
+            if (skin === "beehat") {
+              assert.equal(layers[1].slot, "wear_beehat", state);
+              assert.equal(layers[1].path, name + "_capEars", state);
+            }
+            assert.ok(layers.slice(skin === "beehat" ? 2 : 1).every(m=>/^nap[LR]$/.test(m.slot)), state);
+          } else assert.ok(layers.length > 2, state);
+          for (const point of ["acc_eye", "acc_head", "acc_neck", "acc_shoulder"]) {
+            assert.ok(Number.isFinite(hooks[point].x) && Number.isFinite(hooks[point].y), state);
+          }
           let vertices = 0;
           for (const mesh of layers) {
             const { tri, xy, opacity, type } = mesh;
@@ -51,7 +65,7 @@ test("bare and hood use the same clock, non-inverted triangles and planted feet"
       }
     }
   }
-  assert.ok(frames > 6200);
+  assert.ok(frames > 23000);
 });
 
 test("the three rises have different heights, share the same light and keep the hood material", () => {

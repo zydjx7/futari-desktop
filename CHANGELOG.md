@@ -2,6 +2,14 @@
 
 [下载安装包](https://github.com/zydjx7/futari-desktop/releases/latest) · [全部发布记录](https://github.com/zydjx7/futari-desktop/releases) · [主分支提交历史](https://github.com/zydjx7/futari-desktop/commits/main/)
 
+## 2026-12-15 · 冬日小衣橱
+
+本次更新通过桌宠资源包提供。正式资源以 [GitHub 发布记录](https://github.com/zydjx7/futari-desktop/releases) 中的签名版本为准。
+
+- 本机自养的「小铺子 → 小衣橱」新增圣诞绒球帽、雪花围巾、冬青金铃、金珠冕冠、麋鹿头套和 POLICE 执勤背心。每件均为 0 颗小橡果，带回家后在小篮子穿戴。云端兔窝的商品由服务器提供。
+- 帽子可以搭配围巾或金铃。背心和连帽绒衣沿用整件衣物的穿戴规则，穿上时收起帽子和颈饰，可保留眼镜。
+- 手账增加日常端坐、四爪端坐和侧身刨地。正面刨地收爪后回到四爪端坐。两种端坐、穿衣动作和五种睡姿共用更新后的 41 条动作时间线。
+
 ## 2026-12-14
 
 **在 Windows 上继续开发时，请先同步 `origin/main`。** 只从旧安装包或旧工作目录接着修改，可能漏掉另一端已经合并的修复。应用版本和资源版本分别显示在「手账 → 设置 → 兔窝存档」。

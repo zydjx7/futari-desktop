@@ -1,4 +1,4 @@
-import accessoryRects, { cheeks, fittings, hoodGlasses, underCheekOffset } from "./art/accessories-layout.client.js";
+import accessoryRects, { cheeks, cloverPins, fittings, hoodGlasses, underCheekOffset } from "./art/accessories-layout.client.js";
 import { SideWashPaint, washPose, washPoint, eyeCentre, riseDegrees } from "./groom2.client.js";
 import { GroomPaint, groomCels, groomDuration } from "./groom.client.js";
 import { PeekTorso, RegisteredRise, standingEdges } from "./pose-paint.client.js";
@@ -858,6 +858,31 @@ class Puppet {
       stretchLow:"Sploot",stretchYawn:"Sploot",wash1_lift:"Half",wash2_paws:"Lick",
       wash3_cheekUp:"wipe3",wash4_cheekDown:"Rub",wash5_earReach:"Ear",wash6_earStroke:"Rub",wash_earMid:"Ear"};
     return "coat"+(poses[key] || (face.view==="side" ? "Side" : "Front"));
+  }
+  cloverImage(view) {
+    // Make one small cached cutout per view. Feather the short stem where it
+    // enters the coat, then put a close contact shadow behind the four leaves.
+    const images = this.cloverImages ??= [];
+    if (images[view]) return images[view];
+    const [x,y] = accessoryRects.clover[view], [w,h] = cloverPins[view].crop;
+    const leaf = document.createElement("canvas");
+    leaf.width = w + 24;
+    leaf.height = h + 24;
+    const g = leaf.getContext("2d");
+    g.drawImage(this.extra.accessoriesImage,x,y,w,h,12,12,w,h);
+    g.globalCompositeOperation = "destination-in";
+    const end = view === 1 ? h - 5 : h + 12;
+    const tip = g.createLinearGradient(0,end-17,0,end);
+    tip.addColorStop(0,"black");
+    tip.addColorStop(1,"transparent");
+    g.fillStyle = tip;
+    g.fillRect(0,0,leaf.width,leaf.height);
+    g.globalCompositeOperation = "destination-over";
+    g.shadowOffsetY = 5;
+    g.shadowBlur = 6;
+    g.shadowColor = "rgba(65,35,9,.56)";
+    g.drawImage(leaf,0,0);
+    return images[view] = leaf;
   }
   dress(placed) {
     this.wear = placed.find(id => id === "bunnyhoodie" || id === "beehat");

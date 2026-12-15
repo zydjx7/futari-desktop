@@ -16,8 +16,9 @@ export function gestureGroups({settings, placed}) {
       ["groom","小爪洗脸"], ["groom2","甩手洗大脸"], ["nibble","啃草鼓腮"], ["read","慢眨打盹"],
     ]],
     ["起身与活动", [
+      ["idle_front","日常端坐"], ["idle_paws","四爪端坐"],
       ["standLift","微微起身"], ["standHalf","半站起身"], ["stand","站立张望"], ["stretch","伸懒腰"],
-      ["walk","小步走"], ["leap","侧面撒欢跳"], ["binky","开心扭身跳"], ["dig","疯狂刨地"],
+      ["walk","小步走"], ["leap","侧面撒欢跳"], ["binky","开心扭身跳"], ["dig","正面刨地"], ["digProfile","侧身刨地"],
       ["chin","蹭下巴"], ["back","背身"], ["peek","回头偷看"],
     ]],
     ["休息", [
@@ -30,7 +31,10 @@ export function gestureGroups({settings, placed}) {
   return groups;
 }
 
-// 0.2.16 and earlier have a shorter native menu. Only forward actions that
+// These UI-only actions use the existing stage relay on both desktop platforms.
+export const stageGestures = ["idle_paws", "idle_front", "digProfile"];
+
+// Older shells have a shorter native menu. Only forward actions that
 // appear in the current notebook. Internal commands such as drop never qualify.
 export function canRelayGesture(view, key) {
   return Boolean(view?.visible && !view.camera && !view.selecting &&

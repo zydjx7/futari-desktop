@@ -15,16 +15,17 @@ const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D atlas;
 uniform float offset;
+uniform vec3 tint;
 in vec2 at;
 in vec2 tone;
 out vec4 pixel;
 void main() {
   vec4 color = texture(atlas, at);
   if (tone.y > 0.) color = mix(color, texture(atlas, at + vec2(0., offset)), tone.y);
-  pixel = color * tone.x;
+  pixel = color * vec4(tint, 1.) * tone.x;
 }`;
 
-export function gpuPainter(books, factor, failed) {
+export function gpuPainter(factor, failed) {
   const canvas = document.createElement("canvas");
   canvas.width = 370 * factor;
   canvas.height = 380 * factor;
@@ -45,7 +46,7 @@ export function gpuPainter(books, factor, failed) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
-  const offset = gl.getUniformLocation(program, "offset");
+  const offset = gl.getUniformLocation(program, "offset"), tint = gl.getUniformLocation(program, "tint");
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   for (const [i, key] of ["pos", "uv", "ink"].entries()) {
@@ -56,23 +57,24 @@ export function gpuPainter(books, factor, failed) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
   const textures = new Map();
-  for (const book of books) {
+  function texture(image) {
+    if (textures.has(image)) return textures.get(image);
     const tex = gl.createTexture(), target = gl.TEXTURE_2D;
     gl.bindTexture(target, tex);
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, book.image);
-    textures.set(book, tex);
+    gl.texImage2D(target, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    if (gl.getError() !== gl.NO_ERROR) return null;
+    textures.set(image, tex);
+    return tex;
   }
-  if (gl.getError() !== gl.NO_ERROR) return null;
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let points = new Float32Array(4096 * 6), indices = new Uint16Array(24576);
   return (book, { layers, light }) => {
     if (gl.isContextLost()) return null;
-    gl.bindTexture(gl.TEXTURE_2D, textures.get(book));
     gl.uniform1f(offset, (book.data.lightOffset || 0) / book.image.naturalHeight);
     gl.clear(gl.COLOR_BUFFER_BIT);
     let count = 0, size = 0;
@@ -82,19 +84,34 @@ export function gpuPainter(books, factor, failed) {
     }
     if (points.length < count * 6) points = new Float32Array(count * 6);
     if (indices.length < size) indices = new Uint16Array(size);
-    let a = 0, b = 0;
-    for (const { xy, uv, tri, opacity, fur } of layers) {
+    // Preserve draw order. The collar may be behind the chin while the
+    // lenses need to sit between the eyes and the approaching wash paw.
+    const batches = [];
+    let a = 0, b = 0, batch;
+    for (const { xy, uv, tri, opacity, fur, image = book.image, tint: rgb, fade } of layers) {
+      if (batch?.image !== image || batch?.rgb !== rgb) {
+        batch = { image, rgb, start: b, count: 0 };
+        batches.push(batch);
+      }
+      batch.count += tri.length;
       const start = a / 6;
       for (let k = 0; k < xy.length; k += 2) {
         points[a++] = xy[k]; points[a++] = xy[k + 1];
         points[a++] = uv[k]; points[a++] = uv[k + 1];
-        points[a++] = opacity; points[a++] = fur ? light : 0;
+        points[a++] = fade ? opacity * fade[k / 2] : opacity; points[a++] = fur ? light : 0;
       }
       for (let k = 0; k < tri.length; k++) indices[b++] = tri[k] + start;
     }
     gl.bufferData(gl.ARRAY_BUFFER, points, gl.STREAM_DRAW, 0, a);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STREAM_DRAW, 0, b);
-    gl.drawElements(gl.TRIANGLES, b, gl.UNSIGNED_SHORT, 0);
+    for (const { image, rgb, start, count } of batches) {
+      const tex = texture(image);
+      if (!tex) return null;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      if (rgb) gl.uniform3f(tint, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+      else gl.uniform3f(tint, 1, 1, 1);
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, start * 2);
+    }
     return canvas;
   };
 }

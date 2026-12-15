@@ -8,6 +8,37 @@ export default {
   kiwitag: [[4, 1556, 248, 221], [260, 1556, 211, 248], null],
 };
 
+// The crown and the part of the stem that disappears into the fur, per view.
+// Offsets here use screen axes, measured from the head joint in its local frame.
+export const cloverPins = [
+  { x: 29, y: 9, turn: .27, width: 35, crop: [188, 194] },
+  { x: 13, y: 6, turn: .34, width: 34, crop: [157, 161] },
+  { x: -27, y: 9, turn: -.31, width: 34, crop: [177, 184] },
+];
+
+// With a folded ear the insertion point moves inward, in head coordinates.
+const tuckedPins = {
+  hopLoad: { ...cloverPins[1], y: -3 },
+  hopAir: { ...cloverPins[1], y: 4 },
+  stretchYawn: { ...cloverPins[1], y: -1 },
+  halfRoll: { ...cloverPins[0], x: 12, y: 6 },
+  onFlank: { ...cloverPins[0], x: 10, y: -1 },
+  sploot: { ...cloverPins[0], x: 23, y: 1 },
+  loaf: { ...cloverPins[0], y: 5.5 },
+  pet: { ...cloverPins[0], y: 13 },
+};
+export const cloverPin = (view, pose) => tuckedPins[pose] || cloverPins[view];
+
+// The reclining rabbit needs clearance at the Y nose. Both halves evaluate
+// the same curve from the centre of the bridge to the outside of the frame.
+export function sleepingLens(x) {
+  const q = x - .5, t = 2 * Math.abs(q);
+  const spread = .072 * Math.min(1, t / .28) * Math.max(0, 1 - Math.max(0, t - .28) / .55);
+  const outer = .26 * Math.max(0, (t - .56) / .44) ** 1.75;
+  const arch = .105 * Math.max(0, 1 - (t / .57) ** 2);
+  return { u: x - Math.sign(q) * spread, drop: outer - arch };
+}
+
 // Coordinates are fractions of the trimmed painting, independent of screen scale.
 // The first two neck views also have a feathered upper seam for the area under the jaw.
 export const underCheekOffset = 1810;
@@ -54,3 +85,39 @@ export const cheeks = {
   stretchYawn:[[10,51],[16,38],[37,35],[45,53],[45,72],[35,80],[16,80],[10,72]],
   stand:[[7,29],[25,17],[65,16],[76,27],[79,48],[67,52],[44,50],[37,46],[30,49],[11,51]],
 };
+
+// Painted naps, in fractions of each nap image. mirror: the nap faces right, so side-view paintings flip.
+// Face and neck points are [u, v] within the sleeping painting. Widths are
+// fractions of that painting. The entire frame follows the slant of the eyes.
+// overNeck over a collar or scarf, chin also over a collar's front, temples over a glasses arm in profile.
+// Polygons are [x, y] in hundredths of the nap's width and height; ellipses [cx, cy, rx, ry, degrees] take both
+// radii in hundredths of its width.
+const nearEar = [[32,24],[37,19],[45,17],[52,18],[57,22],[58,28],[57,34],[50,36],[42,35],[35,32]];
+export const napFittings = {
+  roundnap: { view: 1, mirror: true, scale: .5, eye: [.768, .47], eyeWidth: .35, angle: -8, bridge: .16, brow: [.80, .35],
+    crown: [.72, .26], top: [.71, .175], neck: [.51, .59], neckWidth: .32, neckAngle: -60,
+    overNeck: [[[55,22],[62,17],[72,20],[82,27],[90,35],[96,45],[98,58],[96,70],[89,75],[76,78],[63,77],[55,73],
+      [50,66],[49,56],[51,46],[54,38],[55,30]], nearEar],
+    chin: [[[50,66],[55,73],[63,77],[76,78],[89,75],[96,70],[100,70],[100,98],[44,98],[44,74]]],
+    // Glasses sit level; their arm runs back into the fluffy fur behind the cheek, on its way to the ear.
+    temples: [nearEar, [46.5, 41.5, 7, 3, 0]] },
+  bellynap: { view: 0, mirror: false, scale: .5, eye: [.572, .231], eyeWidth: .252, angle: 19.32, arched: true,
+    brow: [.60, .155], crown: [.62, .155], top: [.615, .10], neck: [.52, .40], neckWidth: .23, neckAngle: 18,
+    overNeck: [[[30,27],[33,33],[40,35],[47,36],[53,37],[60,39],[66,41],[71,42],[74,38],[76,30],[74,18],[66,8],[54,5],
+      [42,8],[34,15]], [38.5,42,5,6.5,-30], [59.5,48.8,6.4,4.8,-15]] },
+};
+// The hoodie naps keep the bare naps' face; a hoodie leaves only the glasses to wear. The hood swallows their arm
+// in profile; in front view they sit in the hood opening, the far lens just in front of its rim.
+napFittings.roundnapHoodie = { ...napFittings.roundnap,
+  temples: [[[69.2,12.3],[65.9,9.4],[60.2,6.8],[52.2,5.5],[46.1,6.1],[44.1,7.2],[41.6,11.8],[42,15.4],[41.2,16.2],
+    [39.2,16.4],[36.7,18.6],[27.8,20],[20.3,24.6],[14.4,28.5],[9.7,35.5],[5.3,42.8],[2.7,52.9],[2.2,61.6],[58.8,61.6],
+    [55.5,58.1],[55.2,54.2],[55.9,50],[57.3,45.4],[60.8,38.8],[66.1,32],[69.8,28.9],[69.8,14]]] };
+napFittings.bellynapHoodie = { ...napFittings.bellynap };
+// The cap naps keep the bare naps' face. The cap and the ears through its holes cover a glasses arm in profile
+// and, behind the head, the nape of a collar or scarf.
+const cap = [[32.3,22.6],[33,30],[32,31.4],[36.6,34.6],[40,34.4],[40.5,38.8],[41.2,40.8],[43.4,43.6],[47.7,45.4],
+  [58.6,45.6],[86.4,39.9],[89.8,39.9],[91.7,40.8],[91.7,35.5],[91.1,32.5],[89.2,30.9],[82.7,21.9],[73.3,14.7],[68.1,12.5],
+  [68,9.6],[65.9,5.7],[63.3,3.5],[59.2,2],[50.9,2.6],[49.4,5.7],[49.5,8.3],[50.5,10.1],[50.3,12.1],[43.9,12.7],[39.8,14.7],
+  [37.3,18.9],[36.4,19.7],[34.8,19.5],[33.3,20.4]];
+napFittings.roundnapBeehat = { ...napFittings.roundnap, overNeck: [...napFittings.roundnap.overNeck, cap], temples: [cap] };
+napFittings.bellynapBeehat = { ...napFittings.bellynap };

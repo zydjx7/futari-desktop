@@ -1,4 +1,4 @@
-import { canRelayGesture, gestureGroups } from "./gestures.js";
+import { canRelayGesture, gestureGroups, stageGestures } from "./gestures.js";
 import { el, button, sheetContents } from "./vendor/drawers.js";
 import { icon } from "./vendor/stationery.js";
 import catalog from "./vendor/catalog.js";
@@ -654,7 +654,8 @@ async function command(e) {
       return;
     } else if (a === "gesture") {
       if (view.settings.sleep_nest) throw Error("请先在小兔动作上方点「醒来自由活动」。");
-      if (extraPose(it) && !view.albumMoments?.includes(it === "chin" ? "binky" : it)) {
+      if (stageGestures.includes(it) ||
+          (extraPose(it) && !view.albumMoments?.includes(it === "chin" ? "binky" : it))) {
         if (view.settings.mode === "hidden") throw Error("小兔现在处于隐身状态，先切回桌面或陪工模式吧");
         sendLegacyGesture(it);
       } else {

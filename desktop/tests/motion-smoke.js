@@ -6,7 +6,7 @@ async function checkMovement(rabbit) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   let count = 0;
   const checked = new Set();
-  if (rabbit.motionBooks?.size !== 8) throw Error("missing motion assets");
+  if (rabbit.motionBooks?.size !== 41) throw Error("missing motion assets");
   function check(state, name, time, width, dir, hood) {
     const face = { view: name === "groom2" ? "side" : "front", dir };
     const life = { state, face };
@@ -40,7 +40,7 @@ async function checkMovement(rabbit) {
       ["groom2", .6], ["groom2", .94], ["groom2", 2.667],
     ]) {
       const action = name.startsWith("stand") ? "stand" : name === "drag_hold" ? "idle" : name;
-      const state = { kind: action, age: 0 };
+      const state = { kind: action, age: 0, rise: name };
       if (action === "stand") rabbit.animate({ state, face: { view: "front", dir: -1 } }, {}, false);
       for (const dir of name === "groom2" ? [-1, 1] : [-1])
         for (const hood of [false, true]) check(state, name, time, width, dir, hood);
@@ -153,6 +153,8 @@ async function checkMovement(rabbit) {
     // Compare the two end poses with a normal, breathing idle frame.
     const idle = { action: "idle", height: 0, pitch: 0, squash: 0, breath: .7, ear: 0, blink: 0 };
     ctx.clearRect(0, 0, 420, 420);
+    rabbit.animate({ face, state: { kind: "idle", age: 0 }, clock: 0, earAt: 20 }, idle, false);
+    if (idle.motion?.name !== "idle_breathe") throw Error("missing seated side rig");
     rabbit.draw(ctx, 210, 370, 220, face, idle);
     const seated = ctx.getImageData(112, 167, 200, 206).data;
     for (const age of [0, 4.5]) {

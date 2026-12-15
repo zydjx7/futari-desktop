@@ -92,6 +92,48 @@
     "nourishment": 0,
     "category": "decor"
   },
+  "santahat": {
+    "name": "圣诞绒球帽",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
+  },
+  "snowscarf": {
+    "name": "雪花围巾",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "neck"
+  },
+  "hollybell": {
+    "name": "冬青金铃",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "neck"
+  },
+  "emperorcrown": {
+    "name": "金珠冕冠",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
+  },
+  "reindeerhood": {
+    "name": "麋鹿头套",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "head"
+  },
+  "policevest": {
+    "name": "POLICE 执勤背心",
+    "price": 0,
+    "nourishment": 0,
+    "category": "wearable",
+    "slot": "body"
+  },
   "bunnyhoodie": {
     "name": "兔耳连帽绒衣",
     "price": 22,

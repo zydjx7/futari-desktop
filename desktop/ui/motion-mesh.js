@@ -46,45 +46,33 @@ function pose(shape, joints, xy, lift, scale) {
   }
 }
 
-// The idle drawings have a rounder back and a lower tail than the wash rig.
-// Ease toward each outline before the first and last few frames use the idle art.
-export function alignSeatedSide(layers, hood, t, end) {
-  const amount = 1 - ease(.02, .22, Math.min(t, end - t));
-  if (!amount) return 1;
-  for (const { xy } of layers) {
-    for (let i = 0; i < xy.length; i += 2) {
-      const x = xy[i], y = xy[i + 1];
-      const tail = ease(47, 96, x);
-      const arch = ease(0, 56, y) * (1 - ease(80, 128, y));
-      const crown = ease(86, 129, y);
-      const muzzle = (1 - crown) * (1 - ease(-96, -68, x));
-      const dx = hood
-        ? (x + 39) * (.09 - .026 * crown) + 1.7 * ease(0, 58, x) - 11 * ease(77, 99, x) + 3.7 * muzzle
-        : .026 * (x + 65);
-      const dy = hood ? 2.5 * arch * ease(0, 60, x) - 11 * tail : -4.5 * tail;
-      xy[i] += amount * dx;
-      xy[i + 1] += amount * dy;
-    }
-  }
-  return ease(0, .074, t) * ease(.03, .117, end - t);
-}
-
-export function meshPlayer({ shapes, moves, fps, scale }) {
+export function meshPlayer({ shapes, moves, fps, scale, hooks = {} }, extension) {
   const pieces = shapes.map(shape => ({
-    ...shape, xy: new Float32Array(shape.uv.length), uv: new Float32Array(shape.uv),
+    ...shape, image: shape.sheet ? extension : undefined, xy: new Float32Array(shape.uv.length), uv: new Float32Array(shape.uv),
     tri: new Uint16Array(shape.tri), opacity: 1,
   }));
   const last = Math.max(...Object.values(moves).flatMap(m => m.joints.map(([id]) => id)));
   const joints = new Float32Array((last + 1) * 6), value = [1];
-  const layers = [];
-  return (name, dressed, seconds) => {
+  const layers = [], target = new Float32Array(6);
+  return (name, dressed, seconds, settle, cap = false) => {
     const clip = moves[name];
     const t = Math.max(0, Math.min(clip.seconds, seconds));
     const tick = t * fps + 1e-7;
     const light = ease(.19, .47, Math.min(t, clip.seconds - t));
-    for (const [id, keys] of clip.joints) sample(keys, tick, joints, id * 6, 6);
+    for (const [id, keys] of clip.joints) {
+      const j = id * 6;
+      sample(keys, tick, joints, j, 6);
+      if (settle) {
+        // Only blend nearby contacts of the same clip, never two face drawings.
+        sample(keys, settle.time * fps, target, 0, 6);
+        for (let k = 0; k < 6; k++) joints[j + k] += (target[k] - joints[j + k]) * settle.weight;
+      }
+    }
     layers.length = 0;
-    for (const [id, start, end, opacity] of dressed ? clip.bunnyhoodie : clip.bare) {
+    // The two painted bed poses share the same joints and lids. Their cap
+    // replaces just the patch containing the folded ears, never a whole frame.
+    const slots = dressed ? clip.bunnyhoodie : cap && clip.beehat ? clip.beehat : clip.bare;
+    for (const [id, start, end, opacity] of slots) {
       if (tick < start || tick >= end) continue;
       const mesh = pieces[id];
       if (opacity) sample(opacity, tick, value, 0, 1);
@@ -92,6 +80,12 @@ export function meshPlayer({ shapes, moves, fps, scale }) {
       pose(mesh, joints, mesh.xy, light, scale);
       layers.push(mesh);
     }
-    return { layers, light, joints };
+    const points = {};
+    for (const [key, id] of Object.entries(hooks)) {
+      const j = 6 * id;
+      points[key] = { x: joints[j + 4] * scale, y: joints[j + 5] * scale,
+        angle: Math.atan2(joints[j + 2], joints[j]), zoom: Math.hypot(joints[j], joints[j + 2]) };
+    }
+    return { layers, light, hooks: points };
   };
 }

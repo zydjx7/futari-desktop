@@ -601,6 +601,27 @@ mod tests {
         assert_eq!(Store::open(dir.path(), 0).unwrap().placed().len(), 4);
     }
     #[test]
+    fn winter_shop_and_outfit_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = Store::open(dir.path(), 0).unwrap();
+        s.disk.rabbit.placed.clear();
+        let balance = s.home(0).balance;
+        for id in ["emperorcrown", "reindeerhood", "santahat", "snowscarf", "hollybell", "policevest"] {
+            for kind in [Act::Buy, Act::Place] {
+                s.act(&Action { kind, item:Some(ItemId(id.into())), request_id:Uuid::new_v4(),
+                    placed:Some(true), letter:None }, 100).unwrap();
+            }
+            assert!(!has_furnishings(s.placed(), &catalog()));
+            if id == "hollybell" {
+                assert_eq!(s.placed(), &[ItemId("santahat".into()), ItemId("hollybell".into())]);
+            }
+        }
+        drop(s);
+        let s = Store::open(dir.path(), 100).unwrap();
+        assert_eq!(s.home(100).balance, balance);
+        assert_eq!(s.placed(), &[ItemId("policevest".into())]);
+    }
+    #[test]
     fn restart_retry_and_cap() {
         let dir = tempfile::tempdir().unwrap();
         let mut s = Store::open(dir.path(), 0).unwrap();
