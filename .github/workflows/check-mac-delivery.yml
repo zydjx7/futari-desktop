@@ -1,0 +1,119 @@
+name: Check the Mac 0.3.0 download
+on:
+  workflow_dispatch:
+    inputs:
+      chip:
+        type: choice
+        options: [arm64, x86_64]
+        default: arm64
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    if: github.repository == 'zydjx7/futari-desktop' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ${{ inputs.chip == 'x86_64' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 9
+    steps:
+      - name: Download and check the exact release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          mkdir release
+          cd release
+          asset() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$1" -H 'Accept: application/octet-stream' > "$2"
+            echo "$3  $2" | shasum -a 256 -c -
+          }
+          asset 977203084 install-mac.sh ce04bba11b0e80d4dfeee83649075ab26f3483095bd154de7e3afae5176b3b40
+          asset 977203092 FUTARI-Desktop-macOS.zip.sha256 59ede8c32f8768f7c60b3cbd3a2c1430661afd24f7da8c418d979766982c8d6c
+          asset 977203093 FUTARI-Desktop-macOS.zip f55692aa66d74826cfb608a962deba1e79fd5e58f938ef0a370e80fa25bf2c53
+          shasum -a 256 -c FUTARI-Desktop-macOS.zip.sha256
+      - name: Start the public 0.2.19 with a synthetic local save
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -s)" = Darwin
+          sw_vers
+          uname -m
+          app="/Applications/FUTARI Desktop.app"
+          save="$HOME/Library/Application Support/app.futari.desktop"
+          test ! -e "$app" && test ! -e "$save" && test ! -e "$HOME/FUTARI" || exit 1
+          curl -q -fsSL --retry 3 -o old.zip "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.2.19/FUTARI-Desktop-macOS.zip"
+          echo 'e1acc7d7df71f8b469ea870df35552805067b3f71ebd1e1fb055ad5fd96f18f9  old.zip' | shasum -a 256 -c -
+          ditto -x -k old.zip old
+          mv "old/FUTARI Desktop.app" "$app"
+          codesign --verify --strict "$app"
+          mkdir -p "$save/album"
+          echo sample > "$save/album/check.txt"
+          python3 - "$save/nest.json" <<'PY'
+          import json, sys, time
+          settings=dict(mode='desktop',last='desktop',patrol='full',fence=None,scene='plain-wall',
+                        atmosphere='dusk',wallpaper=True,wallpaper_above_icons=False,sleep_nest='toastbed',
+                        auto_rest=True,rabbit_scale=110,prop_scale=100,furnishings={},cloud=False)
+          rabbit=dict(name='小栗 17',balance=83,stock=dict(hay=3,carrot=1,glasses=1,scarf=1,toastbed=1),
+                      placed=['glasses','scarf','toastbed'],satiety=45,fed=0,pet_day=None,
+                      earning_day=int((time.time()+32400)//86400),seconds=3600,receipts=[])
+          with open(sys.argv[1],'w') as out: json.dump(dict(settings=settings,rabbit=rabbit),out)
+          PY
+          open "$app"
+          sleep 8
+          ps -xww -o comm= | grep -Fx "$app/Contents/MacOS/futari-desktop"
+          cp "$save/nest.json" before.json
+      - name: Install twice and verify the same local account and both CPU slices
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          app="/Applications/FUTARI Desktop.app"
+          save="$HOME/Library/Application Support/app.futari.desktop"
+          export FUTARI_FROM="$(python3 -c "from pathlib import Path;print(Path('release').resolve().as_uri())")"
+          for pass in 1 2; do
+            /bin/bash release/install-mac.sh | tee "install-$pass.log"
+            sleep 5
+            test "$(ps -xww -o comm= | grep -Fc '/Contents/MacOS/futari-desktop')" = 1
+            test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = 0.3.0
+            codesign --verify --strict "$app"
+            lipo "$app/Contents/MacOS/futari-desktop" -verify_arch arm64 x86_64
+            test "$(cat "$save/album/check.txt")" = sample
+            python3 - "$save" <<'PY'
+          import json,pathlib,sys
+          path=pathlib.Path(sys.argv[1])
+          for file in [pathlib.Path('before.json'),path/'nest.before-0.3.json',path/'nest.json']:
+              data=json.loads(file.read_text())
+              r=data['rabbit']
+              assert r['name']=='小栗 17' and r['balance']==83
+              assert r['stock']['hay']>=3 and r['stock']['carrot']>=1
+              for item in ('glasses','scarf','toastbed'):
+                  assert r['stock'][item]>=1 and item in r['placed'],item
+              assert data['settings']['cloud'] is False
+          print('Local name, balance, stock, equipped items and the original backup verified')
+          PY
+            screencapture -x "frame-$pass.png"
+          done
+          grep -F '已经是最新版' install-2.log
+      - name: Check for a second rabbit on the left without uploading screen images
+        run: |
+          for n in 1 2; do
+            sips -s format bmp "frame-$n.png" --out frame.bmp >/dev/null
+            python3 - <<'PY'
+          import struct
+          with open('frame.bmp','rb') as f: data=f.read()
+          start,=struct.unpack_from('<I',data,10)
+          w,h=struct.unpack_from('<ii',data,18)
+          depth,=struct.unpack_from('<H',data,28)
+          assert depth in (24,32)
+          stride=((w*depth+31)//32)*4
+          def measure(x0,x1):
+              dark=warm=0
+              for y in range(int(abs(h)*.64),int(abs(h)*.80)):
+                  row=start+(h-1-y if h>0 else y)*stride
+                  for x in range(int(w*x0),int(w*x1)):
+                      b,g,r=struct.unpack_from('BBB',data,row+x*(depth//8))
+                      dark+=r-g>=30 and r<175 and g<120 and b<110
+                      warm+=r-g>49 and g-b>9 and r<236
+              return dark,warm
+          left=measure(0,.32)
+          bed=measure(.45,.66)
+          print('Display',w,h,'left dark/warm',left,'center dark/warm',bed)
+          assert bed[1]>500, 'Missing scene or unexpected layout'
+          assert left[0]<50 and left[1]<500, 'Inspect duplicate or unexpected layout'
+          PY
+          done
