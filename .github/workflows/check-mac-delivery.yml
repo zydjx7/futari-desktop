@@ -6,10 +6,13 @@ on:
         type: choice
         options: [arm64, x86_64]
         default: arm64
-permissions:
-  contents: read
+permissions: {}
 jobs:
   upgrade:
+    # GitHub hides assets of draft releases from readers. Only the download
+    # step receives this job's token. No checkout, release edits or uploads.
+    permissions:
+      contents: write
     if: github.repository == 'zydjx7/futari-desktop' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ${{ inputs.chip == 'x86_64' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 9
