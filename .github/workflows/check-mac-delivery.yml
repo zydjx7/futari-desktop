@@ -49,7 +49,13 @@ jobs:
           mkdir -p "$save/album"
           echo sample > "$save/album/check.txt"
           python3 - "$save/nest.json" <<'PY'
-          import json, sys, time
+          import base64, json, sys, time, pathlib
+          # Plain gray background and fully transparent foreground. No personal images.
+          scene=pathlib.Path(sys.argv[1]).parent/'scenes'/'plain-wall'
+          scene.mkdir(parents=True)
+          (scene/'scene.json').write_text(json.dumps(dict(version=1,title='Wall',horizon=.6,foregroundDepth=.9)))
+          (scene/'bg.webp').write_bytes(base64.b64decode('UklGRkQAAABXRUJQVlA4TDgAAAAv/8O/AAdQ2roWuP8BgUCyP/kGRfQ/4z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//83w=='))
+          (scene/'fg.webp').write_bytes(base64.b64decode('UklGRkIAAABXRUJQVlA4TDUAAAAv/8O/EAcQEREQCCT7k29QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c//DQA='))
           settings=dict(mode='desktop',last='desktop',patrol='full',fence=None,scene='plain-wall',
                         atmosphere='dusk',wallpaper=True,wallpaper_above_icons=False,sleep_nest='toastbed',
                         auto_rest=True,rabbit_scale=110,prop_scale=100,furnishings={},cloud=False)
@@ -62,6 +68,7 @@ jobs:
           sleep 8
           ps -xww -o comm= | grep -Fx "$app/Contents/MacOS/futari-desktop"
           cp "$save/nest.json" before.json
+          shasum -a 256 "$save"/scenes/plain-wall/* > scene.sha256
       - name: Install twice and verify the same local account and both CPU slices
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -76,6 +83,7 @@ jobs:
             codesign --verify --strict "$app"
             lipo "$app/Contents/MacOS/futari-desktop" -verify_arch arm64 x86_64
             test "$(cat "$save/album/check.txt")" = sample
+            shasum -a 256 -c scene.sha256
             python3 - "$save" <<'PY'
           import json,pathlib,sys
           path=pathlib.Path(sys.argv[1])
@@ -87,6 +95,7 @@ jobs:
               for item in ('glasses','scarf','toastbed'):
                   assert r['stock'][item]>=1 and item in r['placed'],item
               assert data['settings']['cloud'] is False
+              assert data['settings']['scene']=='plain-wall'
           print('Local name, balance, stock, equipped items and the original backup verified')
           PY
             screencapture -x "frame-$pass.png"
@@ -104,9 +113,9 @@ jobs:
           depth,=struct.unpack_from('<H',data,28)
           assert depth in (24,32)
           stride=((w*depth+31)//32)*4
-          def measure(x0,x1):
+          def measure(x0,x1,y0=.64,y1=.80):
               dark=warm=0
-              for y in range(int(abs(h)*.64),int(abs(h)*.80)):
+              for y in range(int(abs(h)*y0),int(abs(h)*y1)):
                   row=start+(h-1-y if h>0 else y)*stride
                   for x in range(int(w*x0),int(w*x1)):
                       b,g,r=struct.unpack_from('BBB',data,row+x*(depth//8))
@@ -116,6 +125,8 @@ jobs:
           left=measure(0,.32)
           bed=measure(.45,.66)
           print('Display',w,h,'left dark/warm',left,'center dark/warm',bed)
+          for k in range(1,9):
+              print('Warm pixels, row',k,[measure(i/10,(i+1)/10,k/10,(k+1)/10)[1] for i in range(10)])
           assert bed[1]>500, 'Missing scene or unexpected layout'
           assert left[0]<50 and left[1]<500, 'Inspect duplicate or unexpected layout'
           PY
