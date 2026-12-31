@@ -4,24 +4,46 @@
 
 [中文更新日志](CHANGELOG.md) · [发布记录](https://github.com/zydjx7/futari-desktop/releases) · [提交历史](https://github.com/zydjx7/futari-desktop/commits/main/)
 
+## 在 Mac 上升级
+
+把这个仓库的网址交给电脑上能执行命令的 AI，请它帮你把 FUTARI 升到最新版。也可以在终端自己执行下方命令。适用于 macOS 12 及以上的 Apple 芯片和 Intel Mac。
+
+**正在使用云端兔窝的用户请暂时保留 0.2.19。** 这一版只支持本机兔窝，安装器发现云端存档会停止升级。
+
+```sh
+curl -fsSL https://github.com/zydjx7/futari-desktop/releases/latest/download/install-mac.sh | bash
+```
+
+- 请给安装器几分钟时间。它会从 GitHub 下载通用安装包，校验文件和应用签名，退出日用版，替换应用程序，再启动新版。独立试用版的存档不会自动合并。中途断网可以重试。
+- 安装后，核对兔子的名字、余额和物品数量。交给 AI 操作时，请它把安装器最后一条结果告诉你。若提示存档有差异，保留现有文件和备份，先不要重复安装。
+- 升级沿用 `~/Library/Application Support/app.futari.desktop/` 中的本机存档。从 0.2.19 第一次升级时，应用会把原存档另存为 `nest.before-0.3.json`。个人书籍保存在 `~/FUTARI/books/`，公开下载不附带私人藏书。
+- 安装器需要联网、读写应用程序目录和用户缓存、打开应用。电脑可能要求确认应用管理权限。正常情况下不需要管理员密码，若系统提示授权，请先核对应用来源。想先查看脚本，请去掉命令末尾的 `| bash`。
+- 若新版没能启动，安装器会尝试恢复旧程序。恢复程序不会自动撤销存档迁移。如果共享和个人应用程序文件夹各有一份，请从安装器更新的位置打开。
+
+换好后看不到兔子，就点屏幕顶部菜单栏的兔子图标，选「仅在桌面」。
+
 ## 下载与启动
+
+Mac 现在是 0.3.0，Windows 仍是 0.2.19。
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
 | Windows x64 | [Windows 0.2.19 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.19/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.2.19 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.19/FUTARI-Desktop-macOS.zip) | 解压后将 `FUTARI Desktop.app` 拖入「应用程序」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| macOS 12 及以上 | [macOS 0.3.0 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.3.0/FUTARI-Desktop-macOS.zip) | 建议用上面的命令。自己动手装时，先退出旧版，解压后将 `FUTARI Desktop.app` 拖入「应用程序」，选「替换」。第一次打开若被拦下，去「系统设置 → 隐私与安全性」点「仍要打开」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-桌宠 0.2.19 内置资源 2026.12.14.3。按住手账顶端的 FUTARI 字样或旁边的空白处即可移动窗口。Mac 上也可以直接拖动顶部两条短横线。点击名字仍可改名。
+0.3.0 的湖畔、草原和雪松林会动，可以坐下来看书，还藏着一个推理小游戏，见[更新日志](CHANGELOG.md)。
 
-手账「小篮子 → 小兔动作」可以点播 28 个动作，还可以选择与已摆出的道具互动。衣橱允许的 32 种搭配（含裸兔）都支持拖动挤眼、摸头弯眼和洗脸。Mac 悬浮置顶时，小兔所在的窝或笼子仍显示在应用窗口上方。按住笼框或窝沿拖动，松手即可保存位置。
+按住手账顶端的 FUTARI 字样或旁边的空白处即可移动窗口。Mac 上也可以直接拖动顶部两条短横线。点击名字可改名。
 
-## 第一次升级和后续更新
+手账「小篮子 → 小兔动作」可以点播动作，还可以选择与已摆出的道具互动。Mac 悬浮置顶时，小兔所在的窝或笼子仍显示在应用窗口上方。按住笼框或窝沿拖动，松手即可保存位置。
 
-手账拖动需要 0.2.19 的窗口权限。从 0.2.18 或更早版本升级时，请先退出旧版，下载上面的完整包并安装一次。存档会保留，无需重新购买道具或输入密钥。
+## 后续更新
 
-从 0.2.18 起，本机自养和云端兔窝都从 GitHub 获取已签名的资源更新。双击小兔，打开「手账 → 设置 → 兔窝存档」，点「检查并更新」。如果已下载，点「一键更新并刷新兔窝」。更新完成后可在同一处看到「已验签资源」及版本号。无需登录 GitHub 或手动下载资源文件。云端兔窝仍使用原来的账号同步存档。
+**Mac**　从 0.3.0 起，画面、动作和内置短文随程序更新。个人书籍保存在 `~/FUTARI/books`，公开安装包不附带个人书籍。再次升级时，运行上面的命令即可。手账里不再有「检查并更新」。
 
-动作、配饰、手账等内容可通过资源包更新。涉及原生窗口、系统快捷键等程序功能的更新仍需安装完整包。
+**Windows**：从 0.2.18 起，兔窝从 GitHub 获取已签名的资源更新。双击小兔，打开「手账 → 设置 → 兔窝存档」，点「检查并更新」。如果已下载，点「一键更新并刷新兔窝」。更新完成后可在同一处看到「已验签资源」及版本号。无需登录 GitHub 或手动下载资源文件。涉及原生窗口、系统快捷键等程序功能的更新仍需安装完整包。从 0.2.18 或更早版本升级时，请先退出旧版，下载上面的完整包并安装一次，存档会保留。
+
+**云端兔窝**　只有 0.2.19 支持，0.3.0 的 Mac 版暂时只能本机自养。连着云端兔窝的 Mac 请先留在 0.2.19，更新脚本遇到它也会停下，不会替换。
 
 ## 桌面操作
 
@@ -30,12 +52,13 @@
 | 循环切换小兔状态（隐身 → 仅在桌面 → 悬浮置顶） | `Alt + Q` | `Option + J` |
 | 开关场景壁纸 | `Alt + W` | `Option + K` |
 | 打开手账 | 双击或右键点击兔子 | 双击或辅助点按兔子 |
+| 坐下来看书 | 暂无 | 点地上摊开的书，按 `Esc` 合上 |
 
-兔子隐身后也能用快捷键叫回来，或点击 Windows 系统托盘、macOS 菜单栏里的兔子图标切换状态。喂食、布置兔窝和自定义场景的详细操作见 [Windows 使用说明](desktop/使用说明.txt) 和 [macOS 使用说明](desktop/使用说明-macOS.txt)。
+兔子隐身后也能用快捷键叫回来，或点击 Windows 系统托盘、macOS 菜单栏里的兔子图标切换状态。喂食、布置兔窝和自定义场景的详细操作见 0.2.19 的 [Windows 使用说明](desktop/使用说明.txt) 和 [macOS 使用说明](desktop/使用说明-macOS.txt)，0.3.0 新增的操作写在 Mac 压缩包里的「先看这里.txt」。
 
 ## 从源码构建
 
-本仓库公开，可直接克隆。构建环境使用 Node.js 24 和 Rust stable。Windows 需要 Visual Studio C++ Build Tools 和 WebView2，macOS 需要 Xcode Command Line Tools。
+本仓库公开的是 0.2.19 的源码，可直接克隆。0.3.0 的源码和兔子的骨架不公开。构建环境使用 Node.js 24 和 Rust stable。Windows 需要 Visual Studio C++ Build Tools 和 WebView2，macOS 需要 Xcode Command Line Tools。
 
 ```sh
 git clone https://github.com/zydjx7/futari-desktop.git

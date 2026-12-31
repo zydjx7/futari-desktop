@@ -9,28 +9,22 @@ on:
 permissions: {}
 jobs:
   upgrade:
-    # GitHub hides assets of draft releases from readers. Only the download
-    # step receives this job's token. No checkout, release edits or uploads.
-    permissions:
-      contents: write
     if: github.repository == 'zydjx7/futari-desktop' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ${{ inputs.chip == 'x86_64' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 9
     steps:
       - name: Download and check the exact release assets
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           test "$RUNNER_ENVIRONMENT" = github-hosted
           mkdir release
           cd release
           asset() {
-            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$1" -H 'Accept: application/octet-stream' > "$2"
-            echo "$3  $2" | shasum -a 256 -c -
+            curl -q -fsSL --retry 3 -o "$1" "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.0/$1"
+            echo "$2  $1" | shasum -a 256 -c -
           }
-          asset 977203084 install-mac.sh ce04bba11b0e80d4dfeee83649075ab26f3483095bd154de7e3afae5176b3b40
-          asset 977203092 FUTARI-Desktop-macOS.zip.sha256 59ede8c32f8768f7c60b3cbd3a2c1430661afd24f7da8c418d979766982c8d6c
-          asset 977203093 FUTARI-Desktop-macOS.zip f55692aa66d74826cfb608a962deba1e79fd5e58f938ef0a370e80fa25bf2c53
+          asset install-mac.sh ce04bba11b0e80d4dfeee83649075ab26f3483095bd154de7e3afae5176b3b40
+          asset FUTARI-Desktop-macOS.zip.sha256 59ede8c32f8768f7c60b3cbd3a2c1430661afd24f7da8c418d979766982c8d6c
+          asset FUTARI-Desktop-macOS.zip f55692aa66d74826cfb608a962deba1e79fd5e58f938ef0a370e80fa25bf2c53
           shasum -a 256 -c FUTARI-Desktop-macOS.zip.sha256
       - name: Start the public 0.2.19 with a synthetic local save
         run: |
