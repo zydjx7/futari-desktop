@@ -1,6 +1,6 @@
 """One GitHub macOS host. No credentials, app hooks, private assets or personal data."""
 import ctypes as C
-import json, os, re, signal, statistics, subprocess as S, time
+import json, os, re, plistlib, signal, statistics, subprocess as S, time
 from pathlib import Path
 
 assert os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
@@ -38,7 +38,7 @@ def usage(pid):
     a=(C.c_uint64*128)()
     v6=lib.proc_pid_rusage(pid,6,C.byref(a))==0
     if not v6 and lib.proc_pid_rusage(pid,0,C.byref(a)): return None
-    return (a[10], a[2]+a[3], a[5], a[9], a[4], a[42] if v6 else 0, a[30] if v6 else 0)
+    return (a[10], a[2]+a[3], a[5], a[9], a[4], a[42] if v6 else 0, a[31] if v6 else 0)
 
 def coalition(pid):
     a=(C.c_uint64*5)()
@@ -79,7 +79,7 @@ log("SENSORS",dict(status=p.returncode,wattsAvailable=bool(power),sampleMw=power
     info=p.stderr[:180],battery='InternalBattery' in call('pmset','-g','batt')))
 print("::notice::Direct power counters available: " + str(bool(power)))
 
-def start(version,mode):
+def start(version,mode,upgrade):
     if save.exists():
         save.rename(save.with_name('office-finished-'+str(time.time_ns())))
     save.mkdir(parents=True)
@@ -89,6 +89,10 @@ def start(version,mode):
     rabbit=dict(name='Demo',balance=6,stock=dict(hay=2,carrot=1),placed=[],satiety=45,
                 fed=0,pet_day=None,earning_day=int((time.time()+32400)//86400),seconds=50,receipts=[])
     (save/'nest.json').write_text(json.dumps(dict(settings=settings,rabbit=rabbit)))
+    # A lone legacy save triggers a welcome book on upgrade. Normal launches
+    # already have a recovery copy. Keep the visible setup identical there.
+    if not upgrade and version=='0.3.0':
+        (save/'nest.last-good.json').write_bytes((save/'nest.json').read_bytes())
     app=Path(version,'FUTARI Desktop.app').resolve()
     S.run(['open','-n','-g',str(app)],check=True,timeout=10)
     sleep(8)
@@ -101,6 +105,47 @@ def start(version,mode):
 
 def window(pid,doc):
     return json.loads(call('./page',str(pid or -1),str(doc.pid)))
+
+def taskcmd(secs):
+    return ['sudo','-n','/usr/bin/powermetrics','--samplers','tasks','--show-process-energy',
+            '-f','plist','-i',str(secs*1000),'-n','1']
+
+def task_energy(data, wanted):
+    if not data: return {}
+    try: payload=plistlib.loads(data.strip(b'\x00\r\n '))
+    except Exception: return {'parse':False}
+    rows={}
+    def collect(x):
+        if isinstance(x,dict):
+            if x.get('pid') in wanted:
+                rows[x['pid']]={k:v for k,v in x.items() if isinstance(v,(int,float))
+                                and re.search(r'energy|power|wake|cpu_time|gpu_time',k)}
+            for value in x.values(): collect(value)
+        elif isinstance(x,list):
+            for value in x: collect(value)
+    collect(payload)
+    return rows
+
+probe=S.run(taskcmd(1),capture_output=True,timeout=10)
+log('TASK_PROBE',dict(status=probe.returncode,info=probe.stderr[:180].decode(errors='replace'),
+                      sample=task_energy(probe.stdout,[os.getpid(),probe.returncode])))
+
+def visible(view):
+    # Restrict the capture to the test window. Report counts only, outside the timed interval.
+    ids=[num for kind,layer,num in view['windows'] if kind=='app' and layer==3]
+    if not ids: return -1
+    try:
+        call('/usr/sbin/screencapture','-x','-o','-l',str(ids[0]),'check.png')
+        call('sips','-s','format','bmp','check.png','--out','check.bmp')
+        import struct
+        image=Path('check.bmp').read_bytes()
+        off=struct.unpack_from('<I',image,10)[0]
+        width,height=struct.unpack_from('<ii',image,18)
+        step=struct.unpack_from('<H',image,28)[0]//8
+        assert step in (3,4)
+        return sum(1 for b,g,r in zip(image[off::step],image[off+1::step],image[off+2::step])
+                   if r>g+28 and g>b+8 and 90<r<252)
+    except Exception: return -2
 
 def measure(pid,doc,stage,secs,before):
     view=window(pid,doc)
@@ -117,6 +162,8 @@ def measure(pid,doc,stage,secs,before):
         elif q not in before: roles[q]='born'
         else: roles[q]='other'
     roles[doc.pid]='doc'
+    if not probe.returncode:
+        task=S.Popen(taskcmd(secs-2),stdout=S.PIPE,stderr=S.DEVNULL)
     if power:
         pm=S.Popen(power_cmd(secs-1),stdout=S.PIPE,stderr=S.DEVNULL,text=True)
     series=[]
@@ -140,27 +187,31 @@ def measure(pid,doc,stage,secs,before):
     assert not pid or pid in procs
     end=window(pid,doc)
     unstable=sorted(set(names)^set(ps()))
+    estimate={}
+    if not probe.returncode:
+        estimate=task_energy(task.communicate(timeout=7)[0],roles)
     return dict(stage=stage,seconds=round(duration,3),procs=procs,host=round(host,3),
-                begin=view,end=end,changed=unstable,
+                begin=view,end=end,changed=unstable,task=estimate,
                 power=power_values(pm.communicate(timeout=6)[0]) if power else {})
 
-def run(roundno,version,mode):
+def run(roundno,version,mode,upgrade=False,long=False):
     before=ps()
     assert 'futari-desktop' not in before.values()
-    pid=start(version,mode) if version else None
+    pid=start(version,mode,upgrade) if version else None
     doc=S.Popen(['./page'])
     try:
         sleep(2)
         log('START',[roundno,version,mode,window(pid,doc)])
-        samples=[]
-        for stage,secs in [('still',24 if mode=='overlay' else 16)] + (
-                [('scroll',16)] if mode in ('off','overlay') else []):
-            if stage=='scroll':
-                doc.send_signal(signal.SIGUSR1)
-                sleep(1)
-            row=measure(pid,doc,stage,secs,before)
-            if stage=='scroll': doc.send_signal(signal.SIGUSR2)
-            samples.append(row)
+        ink=visible(window(pid,doc)) if mode=='overlay' else 0
+        sleep(2)
+        samples=[measure(pid,doc,'still',50 if long and pid else 24 if mode=='overlay' else 16,before)]
+        if not long and mode in ('off','overlay') and not upgrade:
+            doc.send_signal(signal.SIGUSR1)
+            sleep(1)
+            samples.append(measure(pid,doc,'scroll',16,before))
+            doc.send_signal(signal.SIGUSR2)
+        if mode=='overlay':
+            samples[0]['colorPixels']=[ink,visible(window(pid,doc))]
     finally:
         doc.terminate()
         doc.wait(timeout=5)
@@ -172,23 +223,31 @@ def run(roundno,version,mode):
         state=json.loads((save/'nest.json').read_text())
         s=state['settings']
         assert s['mode']==mode and not s['wallpaper'] and s['rabbit_scale']==100
-        assert not state['rabbit']['placed'] and s['scene']=='clear' and not s['cloud']
+        assert state['rabbit']['placed']==(['openbook'] if upgrade else [])
+        assert s['scene']=='clear' and not s['cloud']
     after=ps()
     for row in samples:
         for q,x in row['procs'].items():
             if x['role'] in ('born','linked','other'):
                 x['lifetime']=(q not in before and q not in after)
-        log('MEASURE',dict(pair=roundno,version=version or 'off',mode=mode,**row))
+        log('MEASURE',dict(pair=roundno,version=version or 'off',mode=mode,upgrade=upgrade,long=long,**row))
         main=row['procs'].get(pid,{})
         print("::notice::%s %s %s main CPU %s, host %s, window layers %s" % (
             version, mode,row['stage'],main.get('cpu'),row['host'],row['begin']['windows']))
 
 old,new='0.2.19','0.3.0'
 i=int(os.environ['PAIR'])
-order=(old,new) if i in (1,4) else (new,old)
-run(i,None,'off')
-for mode in (('overlay','desktop','hidden') if i%2 else ('hidden','desktop','overlay')):
-    for version in order:
-        run(i,version,mode)
-run(i,None,'off')
+if i==5:
+    run(0,None,'off',long=True)
+    for j,version in enumerate((old,new,new,old),1):
+        run(j,version,'overlay',long=True)
+    run(5,None,'off',long=True)
+else:
+    order=(old,new) if i in (1,4) else (new,old)
+    run(i,None,'off')
+    for mode in (('overlay','desktop','hidden') if i%2 else ('hidden','desktop','overlay')):
+        for version in order:
+            run(i,version,mode)
+        if mode=='overlay': run(i,new,'overlay',upgrade=True)
+    run(i,None,'off')
 print("COMPLETE")

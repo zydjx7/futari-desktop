@@ -1,4 +1,4 @@
-name: Compare two released Mac apps
+name: Office usage of released Mac apps with matched saves
 on:
   push:
     branches: [test/mac-office-0102]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: [1, 2, 3, 4]
+        pair: [1, 2, 3, 4, 5]
     env:
       PAIR: ${{ matrix.pair }}
     steps:
