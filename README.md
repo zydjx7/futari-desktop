@@ -24,14 +24,14 @@ curl -fsSL https://github.com/zydjx7/futari-desktop/releases/latest/download/ins
 
 ## 下载与启动
 
-Mac 现在是 0.3.0，Windows 仍是 0.2.19。
+Mac 现在是 0.3.1，Windows 仍是 0.2.19。
 
 | 系统 | 下载 | 启动方式 |
 | --- | --- | --- |
 | Windows x64 | [Windows 0.2.19 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.2.19/FUTARI-Desktop-Windows-x64.zip) | 解压整个文件夹，保留其中的 `scenes` 目录，双击 `FUTARI Desktop.exe`。需要 WebView2 运行时。 |
-| macOS 12 及以上 | [macOS 0.3.0 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.3.0/FUTARI-Desktop-macOS.zip) | 建议用上面的命令。自己动手装时，先退出旧版，解压后将 `FUTARI Desktop.app` 拖入「应用程序」，选「替换」。第一次打开若被拦下，去「系统设置 → 隐私与安全性」点「仍要打开」。Apple Silicon 和 Intel Mac 使用同一个包。 |
+| macOS 12 及以上 | [macOS 0.3.1 通用 ZIP](https://github.com/zydjx7/futari-desktop/releases/download/v0.3.1/FUTARI-Desktop-macOS.zip) | 建议用上面的命令。自己动手装时，先退出旧版，解压后将 `FUTARI Desktop.app` 拖入「应用程序」，选「替换」。第一次打开若被拦下，去「系统设置 → 隐私与安全性」点「仍要打开」。Apple Silicon 和 Intel Mac 使用同一个包。 |
 
-0.3.0 的湖畔、草原和雪松林会动，可以坐下来看书，还藏着一个推理小游戏，见[更新日志](CHANGELOG.md)。
+0.3.1 减少了小兔穿戴衣服、饰品并在桌面自由活动时的资源占用。升级会保留原来的布置。希望办公时占用更低，可以关掉动态壁纸，把地上的书和摆件收回背包，衣服和饰品可以照常穿戴。阅读、场景和小游戏仍然保留，见[更新日志](CHANGELOG.md)。
 
 按住手账顶端的 FUTARI 字样或旁边的空白处即可移动窗口。Mac 上也可以直接拖动顶部两条短横线。点击名字可改名。
 
@@ -43,7 +43,7 @@ Mac 现在是 0.3.0，Windows 仍是 0.2.19。
 
 **Windows**：从 0.2.18 起，兔窝从 GitHub 获取已签名的资源更新。双击小兔，打开「手账 → 设置 → 兔窝存档」，点「检查并更新」。如果已下载，点「一键更新并刷新兔窝」。更新完成后可在同一处看到「已验签资源」及版本号。无需登录 GitHub 或手动下载资源文件。涉及原生窗口、系统快捷键等程序功能的更新仍需安装完整包。从 0.2.18 或更早版本升级时，请先退出旧版，下载上面的完整包并安装一次，存档会保留。
 
-**云端兔窝**　只有 0.2.19 支持，0.3.0 的 Mac 版暂时只能本机自养。连着云端兔窝的 Mac 请先留在 0.2.19，更新脚本遇到它也会停下，不会替换。
+**云端兔窝**　只有 0.2.19 支持，0.3 系列的 Mac 版暂时只能本机自养。连着云端兔窝的 Mac 请先留在 0.2.19，更新脚本遇到它也会停下，不会替换。
 
 ## 桌面操作
 
@@ -58,7 +58,7 @@ Mac 现在是 0.3.0，Windows 仍是 0.2.19。
 
 ## 从源码构建
 
-本仓库公开的是 0.2.19 的源码，可直接克隆。0.3.0 的源码和兔子的骨架不公开。构建环境使用 Node.js 24 和 Rust stable。Windows 需要 Visual Studio C++ Build Tools 和 WebView2，macOS 需要 Xcode Command Line Tools。
+本仓库公开的是 0.2.19 的源码，可直接克隆。0.3 系列的源码和兔子的骨架不公开。构建环境使用 Node.js 24 和 Rust stable。Windows 需要 Visual Studio C++ Build Tools 和 WebView2，macOS 需要 Xcode Command Line Tools。
 
 ```sh
 git clone https://github.com/zydjx7/futari-desktop.git

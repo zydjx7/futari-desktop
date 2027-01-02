@@ -2,6 +2,12 @@
 
 [下载安装包](https://github.com/zydjx7/futari-desktop/releases/latest) · [全部发布记录](https://github.com/zydjx7/futari-desktop/releases) · [主分支提交历史](https://github.com/zydjx7/futari-desktop/commits/main/)
 
+## 2027-01-03 · 0.3.1（Mac）
+
+- **桌面陪伴**　优化了穿衣、戴饰品、自由走动和跳跃时的渲染。小兔独自在桌面上时，手账和动态壁纸等窗口按需加载，减少后台占用。
+- **保留存档**　按 [Mac 升级说明](README.md#在-mac-上升级) 安装，沿用日用版的本机兔窝和本地书夹。升级不会替你关闭原本开启的场景。使用云端兔窝的用户请保留 0.2.19。
+- [下载 0.3.1 通用包](https://github.com/zydjx7/futari-desktop/releases/tag/v0.3.1) 适用于 macOS 12 及以上的 Apple 芯片和 Intel Mac。应用使用本地签名，尚未经过 Apple 公证。Windows 没有变化。
+
 ## 2026-12-31 · 0.3.0（Mac）
 
 Windows 仍是 0.2.19。0.3.0 的源码和兔子的骨架不公开，本仓库的源码停在 0.2.19。
