@@ -194,7 +194,9 @@ def measure(pid,doc,stage,secs,before):
                 begin=view,end=end,changed=unstable,task=estimate,
                 power=power_values(pm.communicate(timeout=6)[0]) if power else {})
 
-def run(roundno,version,mode,upgrade=False,long=False):
+def run(roundno,version,mode):
+    upgrade=False
+    long=False
     before=ps()
     assert 'futari-desktop' not in before.values()
     pid=start(version,mode,upgrade) if version else None
@@ -204,12 +206,9 @@ def run(roundno,version,mode,upgrade=False,long=False):
         log('START',[roundno,version,mode,window(pid,doc)])
         ink=visible(window(pid,doc)) if mode=='overlay' else 0
         sleep(2)
-        samples=[measure(pid,doc,'still',50 if long and pid else 24 if mode=='overlay' else 16,before)]
-        if not long and mode in ('off','overlay') and not upgrade:
-            doc.send_signal(signal.SIGUSR1)
-            sleep(1)
-            samples.append(measure(pid,doc,'scroll',16,before))
-            doc.send_signal(signal.SIGUSR2)
+        doc.send_signal(signal.SIGUSR1)
+        samples=[measure(pid,doc,'scroll',26,before)]
+        doc.send_signal(signal.SIGUSR2)
         if mode=='overlay':
             samples[0]['colorPixels']=[ink,visible(window(pid,doc))]
     finally:
@@ -237,17 +236,8 @@ def run(roundno,version,mode,upgrade=False,long=False):
 
 old,new='0.2.19','0.3.0'
 i=int(os.environ['PAIR'])
-if i==5:
-    run(0,None,'off',long=True)
-    for j,version in enumerate((old,new,new,old),1):
-        run(j,version,'overlay',long=True)
-    run(5,None,'off',long=True)
-else:
-    order=(old,new) if i in (1,4) else (new,old)
-    run(i,None,'off')
-    for mode in (('overlay','desktop','hidden') if i%2 else ('hidden','desktop','overlay')):
-        for version in order:
-            run(i,version,mode)
-        if mode=='overlay': run(i,new,'overlay',upgrade=True)
-    run(i,None,'off')
+order=(old,new) if i in (1,4) else (new,old)
+run(i,None,'off')
+for version in order:
+    run(i,version,'overlay')
 print("COMPLETE")

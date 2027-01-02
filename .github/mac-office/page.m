@@ -48,13 +48,18 @@ int main(int argc, char **argv) {
         [w makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES];
         signal(SIGUSR1,toggle); signal(SIGUSR2,toggle);
         __block int step=0;
+        __block NSTimeInterval started=0;
         [NSTimer scheduledTimerWithTimeInterval:0.05 repeats:YES block:^(NSTimer *t) {
             if (!moving && !step) return;
+            NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
+            if (!step) started=now;
+            // Keep every step. Advance 30 points a quarter second for 24 seconds.
+            if (moving && (step>=96 || now-started < step*0.25)) return;
             step = moving ? step+1 : 0;
-            [sv.contentView scrollToPoint:NSMakePoint(0,(step*6)%12000)];
+            [sv.contentView scrollToPoint:NSMakePoint(0,step*30)];
             [sv reflectScrolledClipView:sv.contentView];
-            if(step && step%100==0) {
-                printf("SCROLL %d %.1f\n",step,sv.contentView.bounds.origin.y);
+            if(step && step%24==0) {
+                printf("SCROLL %d %.1f %.3f\n",step,sv.contentView.bounds.origin.y,now-started);
                 fflush(stdout);
             }
         }];

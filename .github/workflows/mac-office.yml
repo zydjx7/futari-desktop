@@ -1,4 +1,4 @@
-name: Office usage of released Mac apps with matched saves
+name: Check matched scrolling on both released Mac apps
 on:
   push:
     branches: [test/mac-office-0102]
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: [1, 2, 3, 4, 5]
+        pair: [1, 2, 3, 4]
     env:
       PAIR: ${{ matrix.pair }}
     steps:
