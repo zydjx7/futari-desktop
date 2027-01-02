@@ -1,0 +1,45 @@
+name: Compare two released Mac apps
+on:
+  push:
+    branches: [test/mac-office-0102]
+    paths: ['.github/workflows/mac-office.yml', '.github/mac-office/**']
+permissions:
+  contents: read
+jobs:
+  office:
+    if: github.repository == 'zydjx7/futari-desktop' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3, 4]
+    env:
+      PAIR: ${{ matrix.pair }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/mac-office
+      - name: Verify both published apps
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(uname -m)" = arm64
+          sw_vers
+          sysctl hw.logicalcpu hw.memsize
+          download() {
+            curl -q -fsSL --retry 3 -o "$1.zip" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$1/FUTARI-Desktop-macOS.zip"
+            echo "$2  $1.zip" | shasum -a 256 -c -
+            ditto -x -k "$1.zip" "$1"
+            app="$1/FUTARI Desktop.app"
+            codesign --verify --strict "$app"
+            test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = "$1"
+            lipo "$app/Contents/MacOS/futari-desktop" -verify_arch arm64
+          }
+          download 0.2.19 e1acc7d7df71f8b469ea870df35552805067b3f71ebd1e1fb055ad5fd96f18f9
+          download 0.3.0 f55692aa66d74826cfb608a962deba1e79fd5e58f938ef0a370e80fa25bf2c53
+      - name: Office comparison on a single clean machine
+        run: |
+          xcrun clang -fobjc-arc -fblocks -framework AppKit -framework CoreGraphics .github/mac-office/page.m -o page
+          python3 -u .github/mac-office/bench.py
